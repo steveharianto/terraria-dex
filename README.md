@@ -2,7 +2,7 @@
 
 A fast, static reference wiki for Terraria covering **6,138 items**, **34 bosses**, **3,961 recipes**, and **69 armor sets** with instant search, interactive crafting graphs, and a stage-by-class progression grid.
 
-**Live site:** [steveharianto.github.io/terrariadex](https://steveharianto.github.io/terrariadex/)
+**Live site:** [steveharianto.github.io/terraria-dex](https://steveharianto.github.io/terraria-dex/)
 
 ## Features
 
@@ -73,10 +73,10 @@ python scripts/enrich_data.py
 
 ## Deploying to GitHub Pages
 
-1. Push this repository to `https://github.com/steveharianto/terrariadex`.
+1. Push this repository to `https://github.com/steveharianto/terraria-dex`.
 2. Open **Settings → Pages** in GitHub.
 3. Under **Build and deployment**, set **Source** to **Deploy from a branch**, select `main` and `/ (root)`, and save.
-4. Your site will be live at `https://steveharianto.github.io/terrariadex/`.
+4. Your site will be live at `https://steveharianto.github.io/terraria-dex/`.
 
 ## Data Attribution
 
