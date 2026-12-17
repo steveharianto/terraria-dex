@@ -20,6 +20,7 @@
   } = TD;
 
   const RARITY_HEX = {
+    "-13": "#ff4d2e", "-12": "#f472b6",
     "-1": "#9ca3af", 0: "#ffffff", 1: "#9696ff", 2: "#96ff96", 3: "#ffc896",
     4: "#ff9696", 5: "#ff96ff", 6: "#d2a0ff", 7: "#96ff0a", 8: "#ffff0a",
     9: "#5ce6ff", 10: "#ff4a75", 11: "#c084fc", 12: "#ff3cc7", 13: "#38e5ff",
@@ -105,14 +106,19 @@
   function rarityClass(r) {
     const n = Number(r);
     if (!Number.isFinite(n)) return "r-0";
+    if (n === -13) return "r--13";
+    if (n === -12) return "r--12";
     if (n < -1) return "r--1";
     if (n > 13) return "r-13";
     return `r-${n}`;
   }
 
   function rarityHex(r) {
-    const n = Math.max(-1, Math.min(13, Number(r) | 0));
-    return RARITY_HEX[n] || "#ffffff";
+    const n = Number(r) | 0;
+    if (n === -13) return RARITY_HEX["-13"];
+    if (n === -12) return RARITY_HEX["-12"];
+    const clamped = Math.max(-1, Math.min(13, n));
+    return RARITY_HEX[clamped] || "#ffffff";
   }
 
   function useTimeLabel(ut) {
@@ -178,13 +184,15 @@
 
   function renderStationPillHtml(stationName) {
     const benches = resolveStationItems(stationName);
+    const conds = TD.extractStationConditions ? TD.extractStationConditions(stationName) : [];
+    const condHtml = conds.length ? ` <span class="station-pill">+ ${esc(conds.join(" + "))}</span>` : "";
     if (!benches.length) return `<span class="station-pill">@ ${esc(stationName)}</span>`;
     if (benches.length === 1) {
       return `<button type="button" class="station-pill" data-open="${esc(benches[0].name)}">@ ${esc(stationName)}</button>`;
     }
     return `<span class="station-pill-group">@ ${benches
       .map((b) => `<button type="button" class="station-pill" data-open="${esc(b.name)}">${esc(b.name)}</button>`)
-      .join('<span class="crumb-sep">/</span>')}</span>`;
+      .join('<span class="crumb-sep">/</span>')}${condHtml}</span>`;
   }
 
   function renderIngredientRow(ingName, qty) {

@@ -87,7 +87,15 @@
   TD.setView = setView;
   TD.syncMobileSearchBar = syncMobileSearchBar;
 
-  function initFromHash() {
+  function safeDecode(str) {
+    try {
+      return decodeURIComponent(str);
+    } catch {
+      return str;
+    }
+  }
+
+  function initFromHash(fromHistory = false) {
     const h = location.hash || "";
     if (h.startsWith("#view=grid")) {
       setView("grid", { skipHash: true });
@@ -95,23 +103,23 @@
     }
     if (h.startsWith("#view=graph")) {
       const m = h.match(/item=([^&]+)/);
-      setView("graph", { itemName: m ? decodeURIComponent(m[1]) : "Zenith", skipHash: true });
+      setView("graph", { itemName: m ? safeDecode(m[1]) : "Zenith", skipHash: true });
       return;
     }
     setView("wiki", { skipHash: true });
     const mb = h.match(/boss=([^&]+)/);
     if (mb) {
-      const name = decodeURIComponent(mb[1]);
+      const name = safeDecode(mb[1]);
       if (bossByName.has(name) || bossByAlias.has(name.toLowerCase())) {
-        selectBoss(name, { skipHash: true });
+        selectBoss(name, { skipHash: true, fromHistory });
         return;
       }
     }
     const mi = h.match(/item=([^&]+)/);
     if (mi) {
-      const name = decodeURIComponent(mi[1]);
+      const name = safeDecode(mi[1]);
       if (resolveItemByName(name)) {
-        selectItem(name, { skipHash: true });
+        selectItem(name, { skipHash: true, fromHistory });
         return;
       }
     }
@@ -303,7 +311,7 @@
       }
     });
 
-    window.addEventListener("hashchange", initFromHash);
+    window.addEventListener("hashchange", () => initFromHash(true));
   }
 
   // Bootstrap

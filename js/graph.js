@@ -430,6 +430,14 @@
         openGroupModal(grp.dataset.group);
         return;
       }
+      if (!embedded) {
+        const openBtn = e.target.closest("[data-open]");
+        if (openBtn) {
+          hideTooltip();
+          recenter(openBtn.dataset.open);
+          return;
+        }
+      }
       const focusBtn = e.target.closest("[data-gfocus]");
       if (focusBtn) {
         hideTooltip();
@@ -521,7 +529,7 @@
           const s = scoreMeta(searchMeta.get(it.id), q);
           if (s > 90) hits.push({ it, s });
         }
-        hits.sort((a, b) => (b.s - a.s) || (b.it.r - a.it.r) || a.it.name.localeCompare(b.it.name));
+        hits.sort((a, b) => (b.s - a.s) || (TD.raritySortRank(b.it.r) - TD.raritySortRank(a.it.r)) || a.it.name.localeCompare(b.it.name));
         const top = hits.slice(0, 12);
         el.graphJumpDd.innerHTML = top.length
           ? top

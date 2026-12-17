@@ -25,8 +25,11 @@
     el,
     resolveItemByName,
     resolveStationItems,
+    extractStationConditions,
+    raritySortRank,
     standardRecipes,
     shimmerRecipes,
+    pickPrimaryRecipe,
     buildCraftingTree,
     collectBaseMaterials,
     getQuickHint,
@@ -115,15 +118,19 @@
           const db = b.kind === "item" && b.data.st?.def !== undefined ? b.data.st.def : -1;
           if (db !== da) return db - da;
         } else if (sortMode === "rarity") {
-          const ra = a.kind === "item" ? a.data.r : 99;
-          const rb = b.kind === "item" ? b.data.r : 99;
+          const ra = a.kind === "item" ? raritySortRank(a.data.r) : 99;
+          const rb = b.kind === "item" ? raritySortRank(b.data.r) : 99;
           if (rb !== ra) return rb - ra;
         } else if (sortMode === "name") {
           return a.data.name.localeCompare(b.data.name);
         } else {
           if (b.score !== a.score) return b.score - a.score;
           if (a.kind !== b.kind) return a.kind === "boss" ? -1 : 1;
-          if (a.kind === "item" && b.kind === "item" && b.data.r !== a.data.r) return b.data.r - a.data.r;
+          if (a.kind === "item" && b.kind === "item") {
+            const ra = raritySortRank(a.data.r);
+            const rb = raritySortRank(b.data.r);
+            if (rb !== ra) return rb - ra;
+          }
         }
         return a.data.name.localeCompare(b.data.name);
       });
@@ -596,9 +603,13 @@
           continue;
         }
         const resolved = resolveStationItems(stName);
+        const conds = extractStationConditions(stName);
         if (resolved.length) {
           for (const b of resolved) {
             chips.push(`<button type="button" class="ov-inline-chip bench" data-open="${esc(b.name)}"><span class="sprite-box" style="width:20px;height:20px;">${spriteHtml(b)}</span><span>${esc(b.name)}</span></button>`);
+          }
+          for (const c of conds) {
+            chips.push(`<span class="ov-inline-chip">+ ${esc(c)}</span>`);
           }
         } else {
           chips.push(`<span class="ov-inline-chip bench">${esc(stName)}</span>`);
@@ -767,21 +778,48 @@
     const shim = shimmerRecipes(item);
     if (!std.length && !shim.length) return "";
 
-    let html = "";
-    if (std.length) {
-      const tree = buildCraftingTree(item.name, std[0].amt || 1, 0, new Set());
-      const hasNested = tree.children.some((c) => c.children && c.children.length > 0);
-      const tabsHtml = `
-        <div class="subtabs" role="tablist">
-          <button type="button" class="subtab ${state.recipeTab === "direct" ? "active" : ""}" data-rtab="direct">Direct Recipe</button>
-          <button type="button" class="subtab ${state.recipeTab === "tree" ? "active" : ""}" data-rtab="tree">Crafting Graph</button>
-          ${hasNested ? `<button type="button" class="subtab ${state.recipeTab === "base" ? "active" : ""}" data-rtab="base">Base Materials</button>` : ""}
+    const primaryRec = pickPrimaryRecipe(item);
+    const tree = primaryRec ? buildCraftingTree(item.name, primaryRec.amt || 1, 0, new Set()) : null;
+    const hasNested = !!(tree && tree.children.some((c) => c.children && c.children.length > 0));
+    if (state.recipeTab === "base" && !hasNested) state.recipeTab = "direct";
+
+    const tabsHtml = `
+      <div class="subtabs" role="tablist">
+        <button type="button" class="subtab ${state.recipeTab === "direct" ? "active" : ""}" data-rtab="direct">Direct Recipe</button>
+        <button type="button" class="subtab ${state.recipeTab === "tree" ? "active" : ""}" data-rtab="tree">Crafting Graph</button>
+        ${hasNested ? `<button type="button" class="subtab ${state.recipeTab === "base" ? "active" : ""}" data-rtab="base">Base Materials</button>` : ""}
+      </div>
+    `;
+
+    let bodyHtml = "";
+    if (state.recipeTab === "tree") {
+      bodyHtml = `
+        <div class="card" style="padding:10px;">
+          <div class="card-head" style="margin-bottom:8px;">
+            <div class="card-title">Interactive Crafting Graph <span style="font-size:11px;font-weight:500;color:var(--muted);">(click + to expand · click node to jump)</span></div>
+            <button type="button" class="t-btn nav-btn" id="expandGraphFullBtn">⤢ Fullscreen</button>
+          </div>
+          <div id="embedGraphWrap" class="graph-embed-wrap">
+            <div id="embedGraphStage" class="graph-stage"></div>
+          </div>
         </div>
       `;
-
-      let bodyHtml = "";
-      if (state.recipeTab === "direct") {
-        bodyHtml = std
+    } else if (state.recipeTab === "base" && tree && primaryRec) {
+      const baseMap = new Map();
+      collectBaseMaterials(tree, baseMap);
+      const entries = Array.from(baseMap.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+      bodyHtml = `
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">Total Raw Materials (${entries.length})</div>
+            ${primaryRec.amt > 1 ? `<span class="qty-badge">Per ×${primaryRec.amt}</span>` : ""}
+          </div>
+          <div class="ing-list">${entries.map(([n, q]) => renderIngredientRow(n, q)).join("")}</div>
+        </div>
+      `;
+    } else {
+      if (std.length) {
+        bodyHtml += std
           .map(
             (r) => `
             <div class="card">
@@ -794,52 +832,25 @@
           `
           )
           .join("");
-      } else if (state.recipeTab === "tree") {
-        bodyHtml = `
-          <div class="card" style="padding:10px;">
-            <div class="card-head" style="margin-bottom:8px;">
-              <div class="card-title">Interactive Crafting Graph <span style="font-size:11px;font-weight:500;color:var(--muted);">(click + to expand · click node to jump)</span></div>
-              <button type="button" class="t-btn nav-btn" id="expandGraphFullBtn">⤢ Fullscreen</button>
-            </div>
-            <div id="embedGraphWrap" class="graph-embed-wrap">
-              <div id="embedGraphStage" class="graph-stage"></div>
-            </div>
-          </div>
-        `;
-      } else if (state.recipeTab === "base") {
-        const baseMap = new Map();
-        collectBaseMaterials(tree, baseMap);
-        const entries = Array.from(baseMap.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-        bodyHtml = `
-          <div class="card">
-            <div class="card-head">
-              <div class="card-title">Total Raw Materials (${entries.length})</div>
-              ${std[0].amt > 1 ? `<span class="qty-badge">Per ×${std[0].amt}</span>` : ""}
-            </div>
-            <div class="ing-list">${entries.map(([n, q]) => renderIngredientRow(n, q)).join("")}</div>
-          </div>
-        `;
       }
-
-      html += `<div class="section-head"><span class="section-title">Recipe</span>${tabsHtml}</div>${bodyHtml}`;
-    }
-
-    if (shim.length && state.recipeTab !== "tree") {
-      html += shim
-        .map(
-          (r) => `
-          <div class="card shimmer-card">
-            <div class="card-head">
-              <div class="card-title"><span>Shimmer Transmutation</span>${r.amt > 1 ? `<span class="qty-badge">Yields ×${r.amt}</span>` : ""}</div>
-              <span class="station-pill shimmer">✦ Shimmer</span>
+      if (shim.length) {
+        bodyHtml += shim
+          .map(
+            (r) => `
+            <div class="card shimmer-card">
+              <div class="card-head">
+                <div class="card-title"><span>Shimmer Transmutation</span>${r.amt > 1 ? `<span class="qty-badge">Yields ×${r.amt}</span>` : ""}</div>
+                <span class="station-pill shimmer">✦ Shimmer</span>
+              </div>
+              <div class="ing-list">${r.ings.map(([n, q]) => renderIngredientRow(n, q)).join("")}</div>
             </div>
-            <div class="ing-list">${r.ings.map(([n, q]) => renderIngredientRow(n, q)).join("")}</div>
-          </div>
-        `
-        )
-        .join("");
+          `
+          )
+          .join("");
+      }
     }
-    return html;
+
+    return `<div class="section-head"><span class="section-title">Recipe</span>${tabsHtml}</div>${bodyHtml}`;
   }
 
   function renderHowToGet(item) {
@@ -991,12 +1002,13 @@
     `;
   }
 
-  function renderDetail() {
+  function renderDetail(opts = {}) {
     destroyEmbedGraph();
     if (!state.selected || state.selected.kind !== "item") {
       renderLanding();
       return;
     }
+    const prevScroll = opts.preserveScroll ? el.detailBody.scrollTop : 0;
     const item = state.selected.data;
     const catLabel = (CATEGORIES.find((c) => c[0] === item.cat) || [, item.cat])[1];
 
@@ -1021,7 +1033,7 @@
       renderHowToGet(item) +
       renderUsedToCraft(item) +
       renderCraftedAtStation(item);
-    el.detailBody.scrollTop = 0;
+    el.detailBody.scrollTop = prevScroll;
 
     // Mount embedded Crafting Graph when the Crafting Graph sub-tab is active
     const embedStage = document.getElementById("embedGraphStage");
@@ -1047,22 +1059,28 @@
       });
     }
 
+    const stationAllBtn = document.getElementById("stationShowAllBtn");
     const stationInput = document.getElementById("stationFilterInput");
     if (stationInput) {
       stationInput.addEventListener("input", (e) => {
         state.stationFilter = e.target.value;
         const pos = e.target.selectionStart;
         const container = document.getElementById("stationGrid");
-        container.innerHTML = renderStationCardsHtml(stationRecipes.get(item.name) || [], state.stationFilter, state.stationShowAll).html;
+        const res = renderStationCardsHtml(stationRecipes.get(item.name) || [], state.stationFilter, state.stationShowAll);
+        container.innerHTML = res.html;
+        if (stationAllBtn) {
+          const hasMore = res.totalFiltered > res.limit;
+          stationAllBtn.classList.toggle("hidden", !hasMore);
+          if (hasMore) stationAllBtn.textContent = `Show all ${res.totalFiltered.toLocaleString()} recipes`;
+        }
         if (pos !== null) stationInput.setSelectionRange(pos, pos);
       });
     }
 
-    const stationAllBtn = document.getElementById("stationShowAllBtn");
     if (stationAllBtn) {
       stationAllBtn.addEventListener("click", () => {
         state.stationShowAll = true;
-        renderDetail();
+        renderDetail({ preserveScroll: true });
       });
     }
   }
@@ -1185,7 +1203,7 @@
       const rtab = e.target.closest("[data-rtab]");
       if (rtab) {
         state.recipeTab = rtab.dataset.rtab;
-        renderDetail();
+        renderDetail({ preserveScroll: true });
         return;
       }
       const grp = e.target.closest("[data-group]");
@@ -1198,6 +1216,11 @@
       if (searchBtn) {
         el.searchInput.value = searchBtn.dataset.search;
         state.query = searchBtn.dataset.search;
+        state.cat = "all";
+        state.src = "any";
+        state.prog = "all";
+        initFilterPills();
+        for (const b of el.progFilters.querySelectorAll(".seg-btn")) b.classList.toggle("active", b.dataset.prog === "all");
         el.workspace.classList.remove("mobile-detail");
         el.wikiView.classList.remove("mobile-detail-active");
         if (TD.syncMobileSearchBar) TD.syncMobileSearchBar();

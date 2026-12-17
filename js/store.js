@@ -88,6 +88,7 @@
     "Work Bench and Ecto Mist": ["Work Bench"],
     "Heavy Assembler and Ecto Mist": ["Heavy Assembler"],
     "Loom and Ecto Mist": ["Loom"],
+    "Iron Anvil and Ecto Mist": ["Iron Anvil", "Lead Anvil"],
     "Table and Chair": ["Wooden Table", "Wooden Chair"],
   };
 
@@ -137,6 +138,25 @@
       if (it && !out.includes(it)) out.push(it);
     }
     return out;
+  }
+
+  function extractStationConditions(stationName) {
+    if (!stationName) return [];
+    const parts = stationName.split(/\s+and\s+/i);
+    if (parts.length <= 1) return [];
+    const conds = [];
+    for (let i = 1; i < parts.length; i++) {
+      const p = parts[i].trim();
+      if (p && !byName.has(p)) conds.push(p);
+    }
+    return conds;
+  }
+
+  function raritySortRank(r) {
+    const n = Number(r);
+    if (n === -13) return 11.6;
+    if (n === -12) return 11.5;
+    return Number.isFinite(n) ? n : 0;
   }
 
   // Pass 1: Index bosses (O(BOSSES))
@@ -277,10 +297,10 @@
     addBossDrop(bossName, entry);
   }
   for (const list of bossDropsMap.values()) {
-    list.sort((a, b) => (b.item.r - a.item.r) || a.item.name.localeCompare(b.item.name));
+    list.sort((a, b) => (raritySortRank(b.item.r) - raritySortRank(a.item.r)) || a.item.name.localeCompare(b.item.name));
   }
   for (const list of usedIn.values()) {
-    list.sort((a, b) => (b.item.r - a.item.r) || a.item.name.localeCompare(b.item.name));
+    list.sort((a, b) => (raritySortRank(b.item.r) - raritySortRank(a.item.r)) || a.item.name.localeCompare(b.item.name));
   }
 
   // Index crafting stations now that byName is populated
@@ -307,7 +327,7 @@
     }
   }
   for (const list of stationRecipes.values()) {
-    list.sort((a, b) => (b.item.r - a.item.r) || a.item.name.localeCompare(b.item.name));
+    list.sort((a, b) => (raritySortRank(b.item.r) - raritySortRank(a.item.r)) || a.item.name.localeCompare(b.item.name));
   }
 
   // Persistence helpers
@@ -628,6 +648,7 @@
     searchMeta,
     bossByName,
     bossByAlias,
+    bagToBoss,
     summonToBosses,
     bossDropsMap,
     bossSearchMeta,
@@ -641,6 +662,8 @@
     saveJson,
     resolveItemByName,
     resolveStationItems,
+    extractStationConditions,
+    raritySortRank,
     standardRecipes,
     shimmerRecipes,
     pickPrimaryRecipe,

@@ -90,7 +90,11 @@
       results.sort((a, b) => {
         if (b.score !== a.score) return b.score - a.score;
         if (a.kind !== b.kind) return a.kind === "boss" ? -1 : 1;
-        if (a.kind === "item" && b.kind === "item" && b.data.r !== a.data.r) return b.data.r - a.data.r;
+        if (a.kind === "item" && b.kind === "item") {
+          const ra = TD.raritySortRank(a.data.r);
+          const rb = TD.raritySortRank(b.data.r);
+          if (rb !== ra) return rb - ra;
+        }
         return a.data.name.localeCompare(b.data.name);
       });
       entries = results.slice(0, 36);

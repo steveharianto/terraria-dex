@@ -11,6 +11,8 @@
     ITEMS,
     ARMOR_SETS,
     bossByName,
+    bossByAlias,
+    bagToBoss,
     el,
     resolveItemByName,
     pickPrimaryRecipe,
@@ -41,6 +43,31 @@
     return v - 1;
   }
 
+  const bossBandMap = new Map();
+  for (const b of BANDS) {
+    for (const bn of b.bosses) bossBandMap.set(bn, b.id);
+  }
+
+  function bandOfItem(it) {
+    const r = Number(it.r) | 0;
+    if (r === -12 || r === -13) {
+      if (it.loot) {
+        for (const l of it.loot) {
+          const bn = bagToBoss.get(l.src);
+          if (bn && bossBandMap.has(bn)) return bossBandMap.get(bn);
+        }
+      }
+      if (it.drops) {
+        for (const d of it.drops) {
+          const b = bossByAlias.get(d.src.toLowerCase());
+          if (b && bossBandMap.has(b.name)) return bossBandMap.get(b.name);
+        }
+      }
+      return it.hm ? 7 : 1;
+    }
+    return bandOf(r);
+  }
+
   function maxNumInStr(s) {
     const m = String(s || "").match(/\d+/g);
     return m ? Math.max(...m.map(Number)) : 0;
@@ -55,7 +82,7 @@
     }));
 
     for (const it of ITEMS) {
-      const b = bandOf(it.r);
+      const b = bandOfItem(it);
       if (it.cat === "weapons" && it.st && it.st.cls && pgGridData[b][it.st.cls]) {
         pgGridData[b][it.st.cls].push(it);
       } else if (it.cat === "accessories") {

@@ -42,6 +42,8 @@
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
   /* Authentic Terraria Rarity Colors */
+  --r--13: #ff4d2e;
+  --r--12: #f472b6;
   --r--1: #9ca3af;
   --r-0: #ffffff;
   --r-1: #9696ff;
@@ -461,6 +463,16 @@ a:hover {
 }
 
 /* Rarity Colors */
+@keyframes expert-rainbow {
+  0%   { color: #ff6b9d; }
+  20%  { color: #facc15; }
+  40%  { color: #4ade80; }
+  60%  { color: #38bdf8; }
+  80%  { color: #c084fc; }
+  100% { color: #ff6b9d; }
+}
+.r--13 { color: var(--r--13); }
+.r--12 { color: var(--r--12); animation: expert-rainbow 4.5s linear infinite; }
 .r--1 { color: var(--r--1); }
 .r-0  { color: var(--r-0); }
 .r-1  { color: var(--r-1); }
