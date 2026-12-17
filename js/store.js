@@ -231,6 +231,10 @@
       for (const r of item.rec) {
         extra.push(r.st);
         stationsLower.push(r.st.toLowerCase());
+        const mappedStations = STATION_TO_ITEMS[r.st];
+        if (mappedStations) {
+          for (const ms of mappedStations) stationsLower.push(ms.toLowerCase());
+        }
         for (const [ingName, qty] of r.ings) {
           extra.push(ingName);
           const entry = { item, st: r.st, amt: r.amt || 1, sh: !!r.sh, qty: qty || 1, via: ingName };
@@ -366,7 +370,11 @@
     stationShowAll: false,
     history: [],
     histIdx: -1,
-    watchlist: loadJson("terrariadex_watchlist", (a) => (Array.isArray(a) ? a.filter((n) => byName.has(n)) : [])),
+    watchlist: loadJson("terrariadex_watchlist", (a) =>
+      Array.isArray(a)
+        ? a.filter((n) => (typeof n === "string" && (n.startsWith("boss:") ? bossByName.has(n.slice(5)) : byName.has(n))))
+        : []
+    ),
     recentQueries: loadJson("td_recent_queries", (a) => (Array.isArray(a) ? a.slice(0, 8) : [])),
   };
 
@@ -434,6 +442,7 @@
     graphJumpDd: $("graphJumpDd"),
     graphBackBtn: $("graphBackBtn"),
     graphCenterBtn: $("graphCenterBtn"),
+    graphCollapseBtn: $("graphCollapseBtn"),
     graphCrumbs: $("graphCrumbs"),
     graphOpenWikiBtn: $("graphOpenWikiBtn"),
     graphCanvasWrap: $("graphCanvasWrap"),
@@ -531,7 +540,7 @@
     return hint;
   }
 
-  // Query operator parser & search engine (@station, #class, !boss)
+  // Query operator parser & search engine (@station, @"multi word", #class, !boss)
   function parseQueryOperators(raw) {
     let s = (raw || "").trim();
     let bossOnly = false;
@@ -542,9 +551,15 @@
     const stations = [];
     const classes = [];
     const textTokens = [];
-    for (const tok of s.split(/\s+/).filter(Boolean)) {
+    const tokens = s.match(/@"[^"]+"|@'[^']+'|\S+/g) || [];
+    for (const tok of tokens) {
       if (tok.startsWith("@") && tok.length > 1) {
-        stations.push(tok.slice(1).toLowerCase());
+        let val = tok.slice(1);
+        if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+          val = val.slice(1, -1);
+        }
+        val = val.replace(/_/g, " ").trim().toLowerCase();
+        if (val) stations.push(val);
       } else if (tok.startsWith("#") && tok.length > 1) {
         classes.push(tok.slice(1).toLowerCase());
       } else {

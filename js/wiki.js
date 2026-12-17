@@ -262,6 +262,7 @@
     if (kind === "boss") renderBossDetail(data);
     else renderDetail();
     syncSelectedRowClass();
+    if (TD.updatePageTitle) TD.updatePageTitle();
   }
 
   function selectItem(nameOrItem, opts = {}) {
@@ -301,15 +302,21 @@
     }
     const name = state.selected.data.name;
     const wikiUrl = `https://terraria.wiki.gg/wiki/${encodeURIComponent(name.replace(/ /g, "_"))}`;
+    const pinKey = state.selected.kind === "boss" ? `boss:${name}` : name;
+    const pinned = state.watchlist.includes(pinKey);
     if (state.selected.kind === "boss") {
-      el.detailActions.innerHTML = `<a class="t-btn nav-btn" href="${wikiUrl}" target="_blank" rel="noopener noreferrer">Wiki ↗</a>`;
+      el.detailActions.innerHTML = `
+        <button type="button" class="t-btn nav-btn ${pinned ? "active" : ""}" id="pinItemBtn">${pinned ? "★ Pinned" : "☆ Pin"}</button>
+        <button type="button" class="t-btn nav-btn" id="copyLinkBtn" title="Copy direct link">Link</button>
+        <a class="t-btn nav-btn" href="${wikiUrl}" target="_blank" rel="noopener noreferrer">Wiki ↗</a>
+      `;
       return;
     }
 
-    const pinned = state.watchlist.includes(name);
     el.detailActions.innerHTML = `
       <button type="button" class="t-btn nav-btn" id="openInGraphBtn" title="View in Fullscreen Crafting Graph">Graph</button>
       <button type="button" class="t-btn nav-btn ${pinned ? "active" : ""}" id="pinItemBtn">${pinned ? "★ Pinned" : "☆ Pin"}</button>
+      <button type="button" class="t-btn nav-btn" id="copyLinkBtn" title="Copy direct link">Link</button>
       <a class="t-btn nav-btn" href="${wikiUrl}" target="_blank" rel="noopener noreferrer">Wiki ↗</a>
     `;
   }
@@ -331,6 +338,7 @@
     if (TD.syncMobileSearchBar) TD.syncMobileSearchBar();
     updateNavUi();
     syncSelectedRowClass();
+    if (TD.updatePageTitle) TD.updatePageTitle();
 
     const quickHtml = ICONIC_ITEMS.map((name) => {
       const it = byName.get(name);
@@ -797,7 +805,10 @@
         <div class="card" style="padding:10px;">
           <div class="card-head" style="margin-bottom:8px;">
             <div class="card-title">Interactive Crafting Graph <span style="font-size:11px;font-weight:500;color:var(--muted);">(click + to expand · click node to jump)</span></div>
-            <button type="button" class="t-btn nav-btn" id="expandGraphFullBtn">⤢ Fullscreen</button>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button type="button" class="t-btn nav-btn hidden" id="embedCollapseBtn" title="Collapse expanded sub-tiers">Collapse</button>
+              <button type="button" class="t-btn nav-btn" id="expandGraphFullBtn">⤢ Fullscreen</button>
+            </div>
           </div>
           <div id="embedGraphWrap" class="graph-embed-wrap">
             <div id="embedGraphStage" class="graph-stage"></div>
@@ -1187,6 +1198,10 @@
       if (e.target.closest("#landingSpotBtn")) { TD.openSpotlight(); return; }
       if (e.target.closest("#landingGridBtn")) { TD.setView("grid"); return; }
       if (e.target.closest("#landingGraphBtn")) { TD.setView("graph", { itemName: "Zenith" }); return; }
+      if (e.target.closest("#embedCollapseBtn") && activeEmbedGraph) {
+        activeEmbedGraph.collapseAll();
+        return;
+      }
       if (e.target.closest("#expandGraphFullBtn") && state.selected?.kind === "item") {
         TD.setView("graph", { itemName: state.selected.data.name });
         return;
@@ -1233,12 +1248,40 @@
         TD.setView("graph", { itemName: state.selected.data.name });
         return;
       }
+      const copyBtn = e.target.closest("#copyLinkBtn");
+      if (copyBtn) {
+        const url = location.href;
+        const done = () => {
+          copyBtn.textContent = "✓ Copied";
+          copyBtn.classList.add("active");
+          setTimeout(() => {
+            if (copyBtn.isConnected) {
+              copyBtn.textContent = "Link";
+              copyBtn.classList.remove("active");
+            }
+          }, 1500);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).then(done, done);
+        } else {
+          const ta = document.createElement("textarea");
+          ta.value = url;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand("copy"); } catch { /* ignore */ }
+          ta.remove();
+          done();
+        }
+        return;
+      }
       const pinBtn = e.target.closest("#pinItemBtn");
-      if (!pinBtn || !state.selected || state.selected.kind !== "item") return;
-      const name = state.selected.data.name;
-      const idx = state.watchlist.indexOf(name);
+      if (!pinBtn || !state.selected) return;
+      const pinKey = state.selected.kind === "boss" ? `boss:${state.selected.data.name}` : state.selected.data.name;
+      const idx = state.watchlist.indexOf(pinKey);
       if (idx >= 0) state.watchlist.splice(idx, 1);
-      else state.watchlist.unshift(name);
+      else state.watchlist.unshift(pinKey);
       saveWatchlist();
       renderWatchlist();
       updateNavUi();

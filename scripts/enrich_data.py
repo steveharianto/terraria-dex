@@ -234,6 +234,10 @@ EXTRA_ANY_GROUPS = {
     ],
 }
 
+WEAPON_CLASS_OVERRIDES = {
+    "Coin Gun": "Ranged",
+}
+
 
 def apply_image_and_group_fixes(data: dict) -> int:
     changed = 0
@@ -242,6 +246,12 @@ def apply_image_and_group_fixes(data: dict) -> int:
         if ov and item.get("img") != ov:
             item["img"] = ov
             changed += 1
+        cls_ov = WEAPON_CLASS_OVERRIDES.get(item["name"])
+        if cls_ov:
+            st = item.setdefault("st", {})
+            if st.get("cls") != cls_ov:
+                st["cls"] = cls_ov
+                changed += 1
     for boss in data.get("bosses", []):
         ov = BOSS_IMAGE_OVERRIDES.get(boss["name"])
         if ov and boss.get("img") != ov:

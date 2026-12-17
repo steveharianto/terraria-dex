@@ -98,6 +98,12 @@
   gap: 4px;
 }
 
+.spot-count-bar {
+  font: 700 10.5px/1 var(--mono);
+  color: var(--muted);
+  padding: 3px 8px 5px;
+}
+
 .spot-row {
   display: flex;
   align-items: flex-start;

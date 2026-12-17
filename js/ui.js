@@ -307,25 +307,47 @@
   function renderWatchlist() {
     el.watchlistCount.textContent = String(state.watchlist.length);
     if (!state.watchlist.length) {
-      el.watchlistBody.innerHTML = '<div class="empty-note">Pin items to keep quick bookmarks here.</div>';
+      el.watchlistBody.innerHTML = '<div class="empty-note">Pin items or bosses to keep quick bookmarks here.</div>';
       return;
     }
-    el.watchlistBody.innerHTML = state.watchlist
-      .map((name) => {
-        const it = byName.get(name);
-        if (!it) return "";
-        return `
-          <div class="drawer-row">
-            <button type="button" class="drawer-row-btn" data-open="${esc(it.name)}">
-              <span class="sprite-box">${spriteHtml(it)}</span>
-              <span class="row-title ${rarityClass(it.r)}">${esc(it.name)}</span>
-            </button>
-            ${primaryStatChip(it)}
-            <button type="button" class="icon-btn" data-unpin="${esc(it.name)}" title="Unpin">✕</button>
-          </div>
-        `;
-      })
-      .join("");
+    const clearHtml =
+      state.watchlist.length > 1
+        ? '<div class="drawer-toolbar"><button type="button" class="text-btn" data-clear-pins="1">Clear all pinned</button></div>'
+        : "";
+    el.watchlistBody.innerHTML =
+      clearHtml +
+      state.watchlist
+        .map((key) => {
+          if (key.startsWith("boss:")) {
+            const b = bossByName.get(key.slice(5));
+            if (!b) return "";
+            return `
+              <div class="drawer-row">
+                <button type="button" class="drawer-row-btn" data-boss="${esc(b.name)}">
+                  <span class="sprite-box">${spriteHtml(b)}</span>
+                  <span class="row-title" style="display:flex;align-items:center;gap:5px;">
+                    <span>${esc(b.name)}</span>
+                    <span class="boss-pill">BOSS</span>
+                  </span>
+                </button>
+                <button type="button" class="icon-btn" data-unpin="${esc(key)}" title="Unpin">✕</button>
+              </div>
+            `;
+          }
+          const it = byName.get(key);
+          if (!it) return "";
+          return `
+            <div class="drawer-row">
+              <button type="button" class="drawer-row-btn" data-open="${esc(it.name)}">
+                <span class="sprite-box">${spriteHtml(it)}</span>
+                <span class="row-title ${rarityClass(it.r)}">${esc(it.name)}</span>
+              </button>
+              ${primaryStatChip(it)}
+              <button type="button" class="icon-btn" data-unpin="${esc(it.name)}" title="Unpin">✕</button>
+            </div>
+          `;
+        })
+        .join("");
   }
 
   function openGroupModal(groupName) {

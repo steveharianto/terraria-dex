@@ -40,6 +40,20 @@
     initWiki,
   } = TD;
 
+  const DEFAULT_TITLE = "TerrariaDex — Terraria Recipes, Sources & Stats";
+
+  function updatePageTitle() {
+    if (state.view === "grid") {
+      document.title = "Progression Grid — TerrariaDex";
+    } else if (state.view === "graph") {
+      document.title = `${fullGraph.focus || "Crafting Graph"} (Crafting Graph) — TerrariaDex`;
+    } else if (state.selected) {
+      document.title = `${state.selected.data.name} — TerrariaDex`;
+    } else {
+      document.title = DEFAULT_TITLE;
+    }
+  }
+
   function syncMobileSearchBar() {
     if (!el.app) return;
     const hide = state.view !== "wiki" || el.workspace.classList.contains("mobile-detail");
@@ -82,10 +96,12 @@
         history.replaceState(null, "", location.pathname + location.search);
       }
     }
+    updatePageTitle();
   }
 
   TD.setView = setView;
   TD.syncMobileSearchBar = syncMobileSearchBar;
+  TD.updatePageTitle = updatePageTitle;
 
   function safeDecode(str) {
     try {
@@ -156,12 +172,28 @@
       });
     }
     el.watchlistBody.addEventListener("click", (e) => {
+      if (e.target.closest("[data-clear-pins]")) {
+        state.watchlist = [];
+        saveWatchlist();
+        renderWatchlist();
+        updateNavUi();
+        return;
+      }
       const unpin = e.target.closest("[data-unpin]");
       if (unpin) {
         state.watchlist = state.watchlist.filter((x) => x !== unpin.dataset.unpin);
         saveWatchlist();
         renderWatchlist();
         updateNavUi();
+        return;
+      }
+      const bossBtn = e.target.closest("[data-boss]");
+      if (bossBtn) {
+        setView("wiki", { skipHash: true });
+        selectBoss(bossBtn.dataset.boss);
+        el.watchlistDrawer.classList.add("hidden");
+        el.watchlistBtn.setAttribute("aria-expanded", "false");
+        TD.syncDrawerBackdrop();
         return;
       }
       const openBtn = e.target.closest("[data-open]");
@@ -172,6 +204,15 @@
         el.watchlistBtn.setAttribute("aria-expanded", "false");
         TD.syncDrawerBackdrop();
       }
+    });
+
+    // Close Pinned drawer when clicking outside on desktop
+    document.addEventListener("click", (e) => {
+      if (el.watchlistDrawer.classList.contains("hidden")) return;
+      if (e.target.closest("#watchlistDrawer") || e.target.closest("#watchlistBtn")) return;
+      el.watchlistDrawer.classList.add("hidden");
+      el.watchlistBtn.setAttribute("aria-expanded", "false");
+      TD.syncDrawerBackdrop();
     });
 
     el.closeGroupModalBtn.addEventListener("click", () => el.groupModal.classList.add("hidden"));
@@ -288,6 +329,13 @@
       if (e.altKey && e.key === "ArrowLeft" && state.view === "wiki" && state.histIdx > 0) {
         e.preventDefault();
         state.histIdx -= 1;
+        const entry = state.history[state.histIdx];
+        selectEntry(entry.kind, entry.data, { fromHistory: true });
+        return;
+      }
+      if (e.altKey && e.key === "ArrowRight" && state.view === "wiki" && state.histIdx < state.history.length - 1) {
+        e.preventDefault();
+        state.histIdx += 1;
         const entry = state.history[state.histIdx];
         selectEntry(entry.kind, entry.data, { fromHistory: true });
         return;

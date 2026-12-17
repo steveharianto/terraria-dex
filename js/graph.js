@@ -273,6 +273,7 @@
               : '<div class="empty-node">Final gear / not used</div>'
           }
           ${moreCount > 0 ? `<button type="button" class="more-node" data-gmore="1">+${moreCount} more</button>` : ""}
+          ${gState.rightExpanded && m.usedAll.length > MAX_RIGHT ? '<button type="button" class="more-node" data-gless="1">Show fewer</button>' : ""}
         </div>
       `;
 
@@ -283,7 +284,13 @@
         ${rightHtml}
       `;
 
-      if (!embedded) renderGraphCrumbs();
+      if (!embedded) {
+        renderGraphCrumbs();
+        if (el.graphCollapseBtn) el.graphCollapseBtn.classList.toggle("hidden", gState.expanded.size === 0);
+      } else {
+        const embedColBtn = document.getElementById("embedCollapseBtn");
+        if (embedColBtn) embedColBtn.classList.toggle("hidden", gState.expanded.size === 0);
+      }
       scheduleRedraw();
     }
 
@@ -383,6 +390,7 @@
         stageEl.classList.remove("recentering");
         if (!embedded && state.view === "graph") {
           history.replaceState(null, "", `#view=graph&item=${encodeURIComponent(target.name)}`);
+          if (TD.updatePageTitle) TD.updatePageTitle();
         }
       };
 
@@ -425,6 +433,11 @@
         render();
         return;
       }
+      if (e.target.closest("[data-gless]")) {
+        gState.rightExpanded = false;
+        render();
+        return;
+      }
       const grp = e.target.closest("[data-group]");
       if (grp) {
         openGroupModal(grp.dataset.group);
@@ -463,6 +476,30 @@
       resizeObserver.observe(wrapEl);
     }
 
+    // Desktop drag-to-pan on empty graph canvas
+    let panState = null;
+    const onPanDown = (e) => {
+      if (e.button !== 0 || !wrapEl) return;
+      if (e.target.closest("button, a, input, select")) return;
+      panState = { x: e.clientX, y: e.clientY, left: wrapEl.scrollLeft, top: wrapEl.scrollTop };
+      wrapEl.classList.add("panning");
+    };
+    const onPanMove = (e) => {
+      if (!panState || !wrapEl) return;
+      wrapEl.scrollLeft = panState.left - (e.clientX - panState.x);
+      wrapEl.scrollTop = panState.top - (e.clientY - panState.y);
+    };
+    const onPanUp = () => {
+      if (!panState || !wrapEl) return;
+      panState = null;
+      wrapEl.classList.remove("panning");
+    };
+    if (wrapEl) {
+      wrapEl.addEventListener("mousedown", onPanDown);
+      window.addEventListener("mousemove", onPanMove);
+      window.addEventListener("mouseup", onPanUp);
+    }
+
     return {
       get focus() {
         return gState.focus;
@@ -471,6 +508,11 @@
       render,
       scheduleRedraw,
       centerViewport,
+      collapseAll() {
+        if (!gState.expanded.size) return;
+        gState.expanded.clear();
+        render();
+      },
       back() {
         if (gState.history.length > 1) {
           gState.history.pop();
@@ -491,6 +533,11 @@
           resizeObserver.disconnect();
           resizeObserver = null;
         }
+        if (wrapEl) {
+          wrapEl.removeEventListener("mousedown", onPanDown);
+          window.removeEventListener("mousemove", onPanMove);
+          window.removeEventListener("mouseup", onPanUp);
+        }
       },
     };
   }
@@ -506,6 +553,9 @@
     if (el.graphCenterBtn) {
       el.graphCenterBtn.addEventListener("click", () => fullGraph.centerViewport());
     }
+    if (el.graphCollapseBtn) {
+      el.graphCollapseBtn.addEventListener("click", () => fullGraph.collapseAll());
+    }
     el.graphCrumbs.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-gcrumb]");
       if (btn) fullGraph.goCrumb(Number(btn.dataset.gcrumb));
@@ -516,10 +566,21 @@
     });
 
     let jumpTimer = null;
+    let jumpIdx = -1;
+    function syncJumpActive() {
+      const opts = el.graphJumpDd.querySelectorAll(".graph-jump-opt");
+      opts.forEach((o, i) => {
+        const on = i === jumpIdx;
+        o.classList.toggle("active", on);
+        if (on) o.scrollIntoView({ block: "nearest" });
+      });
+    }
+
     el.graphJumpInput.addEventListener("input", () => {
       clearTimeout(jumpTimer);
       jumpTimer = setTimeout(() => {
         const q = el.graphJumpInput.value.trim().toLowerCase();
+        jumpIdx = -1;
         if (!q) {
           el.graphJumpDd.classList.remove("open");
           return;
@@ -534,8 +595,8 @@
         el.graphJumpDd.innerHTML = top.length
           ? top
               .map(
-                ({ it }) => `
-                <button type="button" class="graph-jump-opt" data-gjump="${esc(it.name)}">
+                ({ it }, i) => `
+                <button type="button" class="graph-jump-opt${i === 0 ? " active" : ""}" data-gjump="${esc(it.name)}">
                   <span class="sprite-box" style="width:26px;height:26px;">${spriteHtml(it)}</span>
                   <span class="row-title ${rarityClass(it.r)}" style="flex:1;">${esc(it.name)}</span>
                   ${primaryStatChip(it)}
@@ -544,8 +605,33 @@
               )
               .join("")
           : '<div class="empty-note">No matching items.</div>';
+        jumpIdx = top.length ? 0 : -1;
         el.graphJumpDd.classList.add("open");
       }, 40);
+    });
+
+    el.graphJumpInput.addEventListener("keydown", (e) => {
+      if (!el.graphJumpDd.classList.contains("open")) return;
+      const opts = el.graphJumpDd.querySelectorAll(".graph-jump-opt");
+      if (e.key === "ArrowDown" && opts.length) {
+        e.preventDefault();
+        jumpIdx = (jumpIdx + 1) % opts.length;
+        syncJumpActive();
+      } else if (e.key === "ArrowUp" && opts.length) {
+        e.preventDefault();
+        jumpIdx = (jumpIdx - 1 + opts.length) % opts.length;
+        syncJumpActive();
+      } else if (e.key === "Enter" && opts.length) {
+        e.preventDefault();
+        const chosen = opts[jumpIdx >= 0 ? jumpIdx : 0];
+        if (chosen) {
+          el.graphJumpDd.classList.remove("open");
+          el.graphJumpInput.value = "";
+          fullGraph.recenter(chosen.dataset.gjump);
+        }
+      } else if (e.key === "Escape") {
+        el.graphJumpDd.classList.remove("open");
+      }
     });
 
     el.graphJumpDd.addEventListener("click", (e) => {

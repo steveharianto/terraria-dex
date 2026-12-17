@@ -404,6 +404,11 @@ a:hover {
   flex-direction: column;
   gap: 5px;
 }
+.drawer-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 2px 4px 4px;
+}
 .drawer-row {
   display: flex;
   align-items: center;

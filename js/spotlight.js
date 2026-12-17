@@ -67,6 +67,9 @@
       next.classList.add("active");
       next.scrollIntoView({ block: "nearest" });
     }
+    if (el.spotShell.classList.contains("split-open") && spotState.results[spotState.idx]) {
+      renderSpotPreview(spotState.results[spotState.idx]);
+    }
   }
 
   function renderSpotlight() {
@@ -83,8 +86,10 @@
     }
 
     let entries = [];
+    let totalMatches = 0;
     if (!raw.trim()) {
       entries = ICONIC_ITEMS.map((n) => byName.get(n)).filter(Boolean).map((it) => ({ kind: "item", data: it, score: 1 }));
+      totalMatches = entries.length;
     } else {
       const { results } = queryItemsAndBosses(raw, { cat: "all", src: "any", prog: "all" });
       results.sort((a, b) => {
@@ -97,6 +102,7 @@
         }
         return a.data.name.localeCompare(b.data.name);
       });
+      totalMatches = results.length;
       entries = results.slice(0, 36);
     }
 
@@ -104,12 +110,19 @@
     if (spotState.idx >= entries.length) spotState.idx = 0;
 
     if (!entries.length) {
-      el.spotList.innerHTML = '<div class="empty-note">No matches. Try <code>@anvil</code>, <code>#melee</code>, or <code>!plantera</code>.</div>';
+      el.spotList.innerHTML = '<div class="empty-note">No matches. Try <code>@anvil</code>, <code>@"mythril anvil"</code>, <code>#melee</code>, or <code>!plantera</code>.</div>';
       return;
     }
 
-    el.spotList.innerHTML = entries
-      .map((entry, i) => {
+    const countBar =
+      totalMatches > entries.length
+        ? `<div class="spot-count-bar">Showing ${entries.length} of ${totalMatches.toLocaleString()} matches — type more to narrow</div>`
+        : "";
+
+    el.spotList.innerHTML =
+      countBar +
+      entries
+        .map((entry, i) => {
         const active = i === spotState.idx ? " active" : "";
         if (entry.kind === "boss") {
           const b = entry.data;
@@ -215,7 +228,10 @@
             </div>`
           : ""
       }
-      <button type="button" class="t-btn active" data-sopen="1" style="justify-content:center;">Open Full Wiki Page (Enter)</button>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="t-btn active" data-sopen="1" style="flex:1;justify-content:center;">Open Wiki Page (Enter)</button>
+        <button type="button" class="t-btn" data-sgraph="${esc(it.name)}" style="justify-content:center;">Crafting Graph →</button>
+      </div>
     `;
   }
 
@@ -245,9 +261,16 @@
       renderSpotlight();
       el.spotInput.focus();
     });
+    let spotTimer = null;
     el.spotInput.addEventListener("input", () => {
-      spotState.idx = 0;
-      renderSpotlight();
+      clearTimeout(spotTimer);
+      spotTimer = setTimeout(() => {
+        spotState.idx = 0;
+        renderSpotlight();
+        if (el.spotShell.classList.contains("split-open") && spotState.results.length) {
+          renderSpotPreview(spotState.results[0]);
+        }
+      }, 45);
     });
     el.spotHints.addEventListener("click", (e) => {
       const chip = e.target.closest("[data-op]");
@@ -274,6 +297,13 @@
     el.spotPreview.addEventListener("click", (e) => {
       if (e.target.closest("[data-sopen]")) {
         openSpotlightSelection(spotState.previewEntry);
+        return;
+      }
+      const gBtn = e.target.closest("[data-sgraph]");
+      if (gBtn) {
+        recordRecentQuery(el.spotInput.value);
+        closeSpotlight();
+        TD.setView("graph", { itemName: gBtn.dataset.sgraph });
         return;
       }
       const drill = e.target.closest("[data-sdrill]");

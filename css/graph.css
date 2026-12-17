@@ -42,7 +42,11 @@
   border-radius: 6px;
   text-align: left;
 }
-.graph-jump-opt:hover { background: var(--slot-hover); }
+.graph-jump-opt:hover,
+.graph-jump-opt.active {
+  background: var(--slot-hover);
+  outline: 1.5px solid var(--gold);
+}
 
 .graph-legend {
   display: inline-flex;
@@ -65,6 +69,12 @@
   background-image: radial-gradient(circle, rgba(125, 160, 255, 0.20) 1.15px, transparent 1.15px);
   background-size: 22px 22px;
   padding: 24px 24px 40px;
+  cursor: grab;
+}
+.graph-canvas-wrap.panning,
+.graph-embed-wrap.panning {
+  cursor: grabbing;
+  user-select: none;
 }
 
 .graph-embed-wrap {
@@ -78,6 +88,7 @@
   background-image: radial-gradient(circle, rgba(125, 160, 255, 0.20) 1.15px, transparent 1.15px);
   background-size: 22px 22px;
   padding: 18px;
+  cursor: grab;
 }
 
 .graph-stage {
