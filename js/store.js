@@ -353,6 +353,7 @@
   // Cached DOM references
   const $ = (id) => document.getElementById(id);
   const el = {
+    app: $("app"),
     totalBadge: $("totalBadge"),
     brandHome: $("brandHome"),
     modeTabs: document.querySelectorAll(".mode-tab"),
@@ -362,12 +363,15 @@
     searchInput: $("searchInput"),
     clearSearchBtn: $("clearSearchBtn"),
     openSpotlightBtn: $("openSpotlightBtn"),
+    filterBar: $("filterBar"),
+    mobileFilterToggle: $("mobileFilterToggle"),
     catFilters: $("catFilters"),
     srcFilters: $("srcFilters"),
     progFilters: $("progFilters"),
     sortSelect: $("sortSelect"),
     resultCount: $("resultCount"),
     resetFiltersBtn: $("resetFiltersBtn"),
+    mobileQuickStrip: $("mobileQuickStrip"),
     itemList: $("itemList"),
     workspace: $("workspace"),
     detailBody: $("detailBody"),
@@ -376,6 +380,7 @@
     fwdBtn: $("fwdBtn"),
     mobileBackBtn: $("mobileBackBtn"),
     breadcrumbs: $("breadcrumbs"),
+    drawerBackdrop: $("drawerBackdrop"),
     watchlistBtn: $("watchlistBtn"),
     watchlistCount: $("watchlistCount"),
     watchlistDrawer: $("watchlistDrawer"),
@@ -390,12 +395,15 @@
     spotShell: $("spotShell"),
     spotInput: $("spotInput"),
     spotClearBtn: $("spotClearBtn"),
+    spotCloseBtn: $("spotCloseBtn"),
     spotHints: $("spotHints"),
     spotRecent: $("spotRecent"),
     spotList: $("spotList"),
     spotPreview: $("spotPreview"),
     // Progression Grid
     pgStageSelect: $("pgStageSelect"),
+    pgMobileClassBar: $("pgMobileClassBar"),
+    pgMatrix: document.querySelector(".pg-matrix"),
     pgMatrixBody: $("pgMatrixBody"),
     pgDrawer: $("pgDrawer"),
     pgDrawerTitle: $("pgDrawerTitle"),
@@ -405,6 +413,7 @@
     graphJumpInput: $("graphJumpInput"),
     graphJumpDd: $("graphJumpDd"),
     graphBackBtn: $("graphBackBtn"),
+    graphCenterBtn: $("graphCenterBtn"),
     graphCrumbs: $("graphCrumbs"),
     graphOpenWikiBtn: $("graphOpenWikiBtn"),
     graphCanvasWrap: $("graphCanvasWrap"),
@@ -412,6 +421,14 @@
     // Floating Tooltip
     tTooltip: $("tTooltip"),
   };
+
+  function isMobileViewport() {
+    return window.matchMedia ? window.matchMedia("(max-width: 859px)").matches : window.innerWidth <= 859;
+  }
+
+  function canHover() {
+    return window.matchMedia ? window.matchMedia("(hover: hover) and (pointer: fine)").matches : true;
+  }
 
   // Recipe & crafting tree helpers
   function standardRecipes(item) {
@@ -618,6 +635,8 @@
     state,
     el,
     // Helpers
+    isMobileViewport,
+    canHover,
     loadJson,
     saveJson,
     resolveItemByName,

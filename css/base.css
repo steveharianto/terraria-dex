@@ -101,6 +101,10 @@ a:hover {
   display: none !important;
 }
 
+.drawer-backdrop {
+  display: none;
+}
+
 /* Terraria Bevel Panel Utilities */
 .t-panel {
   background: var(--panel);
@@ -479,11 +483,158 @@ a:hover {
   padding: 12px;
 }
 
-/* Responsive Topbar */
+/* Mobile-only utility (declared after .t-btn / .icon-btn so it hides them on desktop) */
+.mobile-only {
+  display: none;
+}
+
+/* Disable hover tooltips on touch-only devices */
+@media (hover: none), (pointer: coarse) {
+  .t-tooltip { display: none !important; }
+}
+
+/* Responsive Topbar & Mobile Shell */
 @media (max-width: 1180px) {
   .brand-count { display: none; }
 }
 
 @media (max-width: 859px) {
-  .brand-count, .spot-trigger .kbd-hint { display: none; }
+  .app-shell {
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  button, a, select, input {
+    touch-action: manipulation;
+  }
+
+  input[type="search"], input[type="text"], select {
+    font-size: 16px;
+  }
+
+  .mobile-only {
+    display: inline-flex;
+  }
+
+  .brand-count,
+  .spot-trigger .kbd-hint {
+    display: none;
+  }
+
+  /* Compact 2-row topbar (search shown only on Wiki list view) */
+  .topbar {
+    gap: 6px 8px;
+    padding: 6px 10px;
+    padding-top: max(6px, env(safe-area-inset-top));
+  }
+
+  .brand {
+    order: 1;
+  }
+  .brand-name {
+    font-size: 15px;
+  }
+
+  .topbar-actions {
+    order: 2;
+    gap: 6px;
+  }
+  .topbar-actions .t-btn {
+    padding: 6px 9px;
+    min-height: 36px;
+    font-size: 12.5px;
+  }
+
+  .mode-tabs {
+    order: 3;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3px;
+  }
+  .mode-tab {
+    padding: 7px 6px;
+    font-size: 12px;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .search-wrap {
+    order: 4;
+    flex: 1 0 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  #searchInput {
+    padding: 8px 38px 8px 34px;
+    font-size: 16px;
+  }
+
+  /* Hide inline wiki search bar on Grid/Graph or when reading an item detail */
+  .app-shell.mobile-hide-search .search-wrap {
+    display: none;
+  }
+
+  /* Larger touch targets */
+  .icon-btn {
+    width: 38px;
+    height: 38px;
+    font-size: 16px;
+  }
+  #clearSearchBtn {
+    right: 2px;
+  }
+
+  /* Bottom-sheet backdrop & Watchlist drawer */
+  .drawer-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(6, 10, 26, 0.65);
+    z-index: 60;
+  }
+
+  .drawer {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: 76dvh;
+    border-radius: 14px 14px 0 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    padding-bottom: env(safe-area-inset-bottom);
+    z-index: 65;
+  }
+  .drawer-head {
+    padding: 10px 14px;
+  }
+  .drawer-body {
+    overscroll-behavior: contain;
+    padding: 8px 10px 14px;
+  }
+  .drawer-row {
+    min-height: 46px;
+    padding: 6px 10px;
+  }
+
+  .modal-backdrop {
+    padding: 10px;
+    align-items: flex-end;
+  }
+  .modal-card {
+    max-width: 100%;
+    max-height: 82dvh;
+    border-radius: 14px 14px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .modal-body {
+    overscroll-behavior: contain;
+    grid-template-columns: 1fr;
+  }
 }

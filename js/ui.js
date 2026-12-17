@@ -258,6 +258,7 @@
 
   let activeTooltipKey = "";
   function showTooltip(type, key, x, y) {
+    if (!TD.canHover()) return;
     const cacheKey = `${type}:${key}`;
     if (cacheKey !== activeTooltipKey) {
       const html = buildTerrariaTooltipHtml(type, key);
@@ -273,7 +274,7 @@
   }
 
   function positionTooltip(x, y) {
-    if (el.tTooltip.classList.contains("hidden")) return;
+    if (!TD.canHover() || el.tTooltip.classList.contains("hidden")) return;
     const pad = 12;
     const rect = el.tTooltip.getBoundingClientRect();
     let left = x + 16;
@@ -331,6 +332,14 @@
     el.groupModal.classList.remove("hidden");
   }
 
+  function syncDrawerBackdrop() {
+    if (!el.drawerBackdrop) return;
+    const anyOpen =
+      !el.watchlistDrawer.classList.contains("hidden") ||
+      !el.pgDrawer.classList.contains("hidden");
+    el.drawerBackdrop.classList.toggle("hidden", !anyOpen);
+  }
+
   Object.assign(TD, {
     esc,
     highlightNumbersHtml,
@@ -350,6 +359,7 @@
     showTooltip,
     positionTooltip,
     hideTooltip,
+    syncDrawerBackdrop,
     saveWatchlist,
     renderWatchlist,
     openGroupModal,

@@ -328,5 +328,100 @@
 
 /* Mobile Responsive */
 @media (max-width: 859px) {
-  .graph-legend { display: none; }
+  .graph-legend {
+    display: none;
+  }
+
+  .graph-bar {
+    padding: 7px 10px;
+    gap: 6px;
+  }
+
+  .graph-jump-wrap {
+    order: 1;
+    width: auto;
+    flex: 1 1 55%;
+    min-width: 0;
+  }
+  #graphJumpInput {
+    font-size: 16px;
+    padding: 7px 10px 7px 32px;
+  }
+  .graph-jump-dd {
+    width: calc(100vw - 20px);
+    max-width: none;
+  }
+  .graph-jump-opt {
+    min-height: 44px;
+    padding: 8px;
+  }
+
+  #graphOpenWikiBtn {
+    order: 2;
+    min-height: 36px;
+    padding: 6px 10px;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+
+  #graphBackBtn {
+    order: 3;
+    min-height: 34px;
+  }
+  #graphCenterBtn {
+    order: 4;
+    min-height: 34px;
+  }
+  #graphCrumbs {
+    order: 5;
+    flex: 1 1 120px;
+    margin-left: 0;
+  }
+
+  .graph-canvas-wrap {
+    padding: 16px 16px max(32px, env(safe-area-inset-bottom));
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .graph-embed-wrap {
+    padding: 12px;
+    min-height: 280px;
+    max-height: 62dvh;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .graph-stage {
+    gap: 34px;
+  }
+  .left-cluster {
+    gap: 30px;
+  }
+  .g-col.left-col,
+  .g-col.right-col {
+    width: 188px;
+  }
+  .center-col {
+    width: 226px;
+  }
+  .center-node {
+    padding: 10px;
+  }
+  .center-spr {
+    width: 44px;
+    height: 44px;
+  }
+  .center-title {
+    font-size: 14.5px;
+  }
+
+  /* Larger tap target on + / − sub-ingredient toggle */
+  .node-main {
+    padding: 8px;
+  }
+  .exp-btn {
+    width: 38px;
+    font-size: 17px;
+  }
 }

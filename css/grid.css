@@ -240,3 +240,160 @@ table.pg-matrix {
   flex-direction: column;
   gap: 10px;
 }
+
+.pg-mobile-class-bar {
+  display: none;
+}
+
+/* Mobile Responsive */
+@media (max-width: 859px) {
+  .pg-topbar {
+    padding: 7px 10px;
+    gap: 6px;
+  }
+  .pg-sub {
+    display: none;
+  }
+  .pg-controls {
+    width: 100%;
+  }
+  .pg-controls .sort-wrap {
+    width: 100%;
+  }
+  #pgStageSelect {
+    flex: 1;
+    min-width: 0;
+    min-height: 38px;
+    font-size: 16px;
+  }
+
+  /* Mobile Class Filter Pill Bar */
+  .pg-mobile-class-bar {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 10px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    flex-shrink: 0;
+  }
+  .pg-mobile-class-bar::-webkit-scrollbar { display: none; }
+  .pg-cls-pill {
+    padding: 6px 11px;
+    border-radius: 7px;
+    background: var(--slot);
+    border: 1.5px solid var(--border);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .pg-cls-pill.active {
+    background: rgba(70, 93, 176, 0.96);
+    border-color: var(--gold);
+    color: var(--gold);
+    text-shadow: var(--outline);
+  }
+  .pg-cls-pill[data-pg-filter="Melee"].active { color: var(--c-melee); border-color: var(--c-melee); }
+  .pg-cls-pill[data-pg-filter="Ranged"].active { color: var(--c-ranged); border-color: var(--c-ranged); }
+  .pg-cls-pill[data-pg-filter="Magic"].active { color: var(--c-magic); border-color: var(--c-magic); }
+  .pg-cls-pill[data-pg-filter="Summon"].active { color: var(--c-summon); border-color: var(--c-summon); }
+  .pg-cls-pill[data-pg-filter="Armor"].active { color: var(--c-armor); border-color: var(--c-armor); }
+  .pg-cls-pill[data-pg-filter="Acc"].active { color: var(--c-acc); border-color: var(--c-acc); }
+
+  .pg-matrix-wrap {
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* Compact sticky stage column in All-columns mode */
+  table.pg-matrix {
+    min-width: 760px;
+  }
+  .pg-matrix thead th {
+    padding: 7px 6px;
+  }
+  .pg-matrix thead th.pg-col-stage {
+    width: 118px;
+    font-size: 11.5px;
+  }
+  .pg-matrix tbody th.pg-row-hdr {
+    padding: 7px 8px;
+  }
+  .pg-stage-name {
+    font-size: 11.5px;
+    line-height: 1.25;
+  }
+  .pg-stage-rule {
+    font-size: 9.5px;
+  }
+  .pg-boss-chips {
+    gap: 3px;
+    margin-top: 5px;
+  }
+  .pg-boss-chip {
+    font-size: 10.5px;
+    padding: 4px 6px;
+  }
+  .pg-matrix tbody td {
+    padding: 6px;
+  }
+  .pg-tile {
+    width: 48px;
+  }
+  .pg-tile-more {
+    width: 48px;
+    min-height: 48px;
+  }
+
+  /* Single-class full-width mode (zero horizontal panning) */
+  table.pg-matrix[data-pg-col] {
+    min-width: 0;
+    width: 100%;
+    table-layout: auto;
+  }
+  table.pg-matrix[data-pg-col] thead th.pg-col-stage {
+    width: 126px;
+  }
+  table.pg-matrix[data-pg-col] thead th:not(.pg-col-stage),
+  table.pg-matrix[data-pg-col] tbody td {
+    display: none;
+  }
+  table.pg-matrix[data-pg-col="Melee"] thead th.pg-col-melee,
+  table.pg-matrix[data-pg-col="Melee"] tbody td[data-pg-col-name="Melee"],
+  table.pg-matrix[data-pg-col="Ranged"] thead th.pg-col-ranged,
+  table.pg-matrix[data-pg-col="Ranged"] tbody td[data-pg-col-name="Ranged"],
+  table.pg-matrix[data-pg-col="Magic"] thead th.pg-col-magic,
+  table.pg-matrix[data-pg-col="Magic"] tbody td[data-pg-col-name="Magic"],
+  table.pg-matrix[data-pg-col="Summon"] thead th.pg-col-summon,
+  table.pg-matrix[data-pg-col="Summon"] tbody td[data-pg-col-name="Summon"],
+  table.pg-matrix[data-pg-col="Armor"] thead th.pg-col-armor,
+  table.pg-matrix[data-pg-col="Armor"] tbody td[data-pg-col-name="Armor"],
+  table.pg-matrix[data-pg-col="Acc"] thead th.pg-col-acc,
+  table.pg-matrix[data-pg-col="Acc"] tbody td[data-pg-col-name="Acc"] {
+    display: table-cell;
+  }
+
+  /* Bottom-sheet quick detail drawer */
+  .pg-drawer {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: 76dvh;
+    border-radius: 14px 14px 0 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    padding-bottom: env(safe-area-inset-bottom);
+    z-index: 65;
+  }
+  .pg-drawer-body {
+    overscroll-behavior: contain;
+  }
+}

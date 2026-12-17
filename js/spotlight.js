@@ -232,6 +232,9 @@
     el.spotBackdrop.addEventListener("click", (e) => {
       if (e.target === el.spotBackdrop) closeSpotlight();
     });
+    if (el.spotCloseBtn) {
+      el.spotCloseBtn.addEventListener("click", closeSpotlight);
+    }
     el.spotClearBtn.addEventListener("click", () => {
       el.spotInput.value = "";
       spotState.idx = 0;

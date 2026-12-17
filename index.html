@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>TerrariaDex — Terraria Recipes, Sources &amp; Stats</title>
   <meta name="description" content="Terraria wiki for looking up recipes, crafting graphs, item sources, stats, and boss spawns across 6,138 items and 34 bosses.">
   <meta name="theme-color" content="#141b3d">
@@ -65,9 +65,12 @@
     <!-- View 1: Wiki Explorer -->
     <div id="wikiView" class="view-shell">
       <section class="filter-bar t-panel-flat" id="filterBar" aria-label="Filters">
-        <div class="filter-row cat-row" id="catFilters" role="tablist" aria-label="Category filter"></div>
+        <div class="filter-top-row">
+          <div class="filter-row cat-row" id="catFilters" role="tablist" aria-label="Category filter"></div>
+          <button id="mobileFilterToggle" class="t-btn nav-btn mobile-only" type="button" aria-expanded="false">Filters</button>
+        </div>
 
-        <div class="filter-controls">
+        <div class="filter-controls" id="filterControls">
           <div class="seg-group" id="srcFilters" aria-label="Source filter"></div>
 
           <div class="seg-group" id="progFilters" aria-label="Progression filter">
@@ -95,6 +98,7 @@
             <span id="resultCount">Loading…</span>
             <button id="resetFiltersBtn" class="text-btn hidden" type="button">Reset filters</button>
           </div>
+          <div id="mobileQuickStrip" class="mobile-quick-strip mobile-only" aria-label="Quick jump points"></div>
           <div id="itemList" class="item-list" role="listbox" aria-label="Items"></div>
         </aside>
 
@@ -129,6 +133,8 @@
           </label>
         </div>
       </div>
+
+      <div id="pgMobileClassBar" class="pg-mobile-class-bar t-panel-flat mobile-only" role="tablist" aria-label="Filter class column"></div>
 
       <div id="pgMatrixWrap" class="pg-matrix-wrap">
         <table class="pg-matrix">
@@ -178,6 +184,7 @@
         </div>
 
         <button id="graphBackBtn" class="t-btn nav-btn" type="button" disabled>← Back</button>
+        <button id="graphCenterBtn" class="t-btn nav-btn mobile-only" type="button" title="Center focused item">◎ Center</button>
         <nav id="graphCrumbs" class="breadcrumbs" aria-label="Graph trail"></nav>
 
         <div class="graph-legend">
@@ -202,6 +209,7 @@
           <input id="spotInput" class="spot-input" type="search" autocomplete="off" spellcheck="false" placeholder="Jump to item, @anvil, #melee, !plantera..." aria-label="Spotlight search">
           <button id="spotClearBtn" class="t-btn nav-btn hidden" type="button">Clear</button>
           <kbd class="kbd-hint">Esc</kbd>
+          <button id="spotCloseBtn" class="icon-btn mobile-only" type="button" aria-label="Close Spotlight">✕</button>
         </div>
 
         <div id="spotHints" class="spot-hints">
@@ -233,6 +241,9 @@
 
     <!-- Floating In-Game Terraria Hover Tooltip -->
     <div id="tTooltip" class="t-tooltip hidden" role="tooltip"></div>
+
+    <!-- Mobile Drawer Backdrop (hidden on desktop) -->
+    <div id="drawerBackdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
 
     <!-- Pinned Bookmarks Drawer -->
     <aside id="watchlistDrawer" class="drawer t-panel hidden" aria-label="Pinned items">

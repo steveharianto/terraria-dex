@@ -55,12 +55,45 @@
     }
   }
 
+  function updateMobileFilterBadge() {
+    if (!el.mobileFilterToggle) return;
+    let activeCount = 0;
+    if (state.src !== "any") activeCount++;
+    if (state.prog !== "all") activeCount++;
+    if (state.sort !== "relevance") activeCount++;
+    el.mobileFilterToggle.textContent = activeCount ? `Filters (${activeCount})` : "Filters";
+    el.mobileFilterToggle.classList.toggle("active", activeCount > 0 || el.filterBar.classList.contains("mobile-filters-open"));
+  }
+
+  function renderMobileQuickStrip() {
+    if (!el.mobileQuickStrip) return;
+    const itemsHtml = ICONIC_ITEMS.slice(0, 6)
+      .map((name) => {
+        const it = byName.get(name);
+        if (!it) return "";
+        return `<button type="button" class="mq-chip" data-open="${esc(it.name)}"><span class="rarity-dot ${rarityClass(it.r)}">${esc(it.name)}</span></button>`;
+      })
+      .join("");
+    const bossesHtml = KEY_BOSSES.slice(0, 4)
+      .map((name) => {
+        const b = bossByName.get(name);
+        if (!b) return "";
+        return `<button type="button" class="mq-chip boss" data-boss="${esc(b.name)}">${esc(b.name)}</button>`;
+      })
+      .join("");
+    el.mobileQuickStrip.innerHTML = `<span class="mq-lbl">Jump</span>${itemsHtml}${bossesHtml}`;
+  }
+
   // Filtering & chunked list rendering
   function applyFilters() {
     const qRaw = state.query;
     const hasFilters = qRaw.trim() || state.cat !== "all" || state.src !== "any" || state.prog !== "all";
     el.resetFiltersBtn.classList.toggle("hidden", !hasFilters);
     el.clearSearchBtn.classList.toggle("hidden", !qRaw);
+    if (el.mobileQuickStrip) {
+      el.mobileQuickStrip.classList.toggle("hidden", Boolean(hasFilters));
+    }
+    updateMobileFilterBadge();
 
     const { parsed, results } = queryItemsAndBosses(qRaw, { cat: state.cat, src: state.src, prog: state.prog });
 
@@ -206,10 +239,18 @@
     if (!opts.skipHash && state.view === "wiki") {
       const prefix = kind === "boss" ? "#boss=" : "#item=";
       const nextHash = `${prefix}${encodeURIComponent(data.name)}`;
-      if (location.hash !== nextHash) history.replaceState(null, "", nextHash);
+      if (location.hash !== nextHash) {
+        if (TD.isMobileViewport() && !opts.fromHistory) {
+          history.pushState(null, "", nextHash);
+        } else {
+          history.replaceState(null, "", nextHash);
+        }
+      }
     }
 
     el.workspace.classList.add("mobile-detail");
+    el.wikiView.classList.add("mobile-detail-active");
+    if (TD.syncMobileSearchBar) TD.syncMobileSearchBar();
     updateNavUi();
     if (kind === "boss") renderBossDetail(data);
     else renderDetail();
@@ -279,6 +320,8 @@
     destroyEmbedGraph();
     state.selected = null;
     el.workspace.classList.remove("mobile-detail");
+    el.wikiView.classList.remove("mobile-detail-active");
+    if (TD.syncMobileSearchBar) TD.syncMobileSearchBar();
     updateNavUi();
     syncSelectedRowClass();
 
@@ -1034,6 +1077,26 @@
   }
 
   function initWiki() {
+    renderMobileQuickStrip();
+    updateMobileFilterBadge();
+
+    if (el.mobileFilterToggle) {
+      el.mobileFilterToggle.addEventListener("click", () => {
+        const open = el.filterBar.classList.toggle("mobile-filters-open");
+        el.mobileFilterToggle.setAttribute("aria-expanded", String(open));
+        updateMobileFilterBadge();
+      });
+    }
+
+    if (el.mobileQuickStrip) {
+      el.mobileQuickStrip.addEventListener("click", (e) => {
+        const bossBtn = e.target.closest("[data-boss]");
+        if (bossBtn) { selectBoss(bossBtn.dataset.boss); return; }
+        const openBtn = e.target.closest("[data-open]");
+        if (openBtn) { selectItem(openBtn.dataset.open); }
+      });
+    }
+
     let searchTimer = null;
     el.searchInput.addEventListener("input", () => {
       clearTimeout(searchTimer);
@@ -1136,6 +1199,8 @@
         el.searchInput.value = searchBtn.dataset.search;
         state.query = searchBtn.dataset.search;
         el.workspace.classList.remove("mobile-detail");
+        el.wikiView.classList.remove("mobile-detail-active");
+        if (TD.syncMobileSearchBar) TD.syncMobileSearchBar();
         applyFilters();
       }
     });
@@ -1170,7 +1235,14 @@
         selectEntry(entry.kind, entry.data, { fromHistory: true });
       }
     });
-    el.mobileBackBtn.addEventListener("click", () => el.workspace.classList.remove("mobile-detail"));
+    el.mobileBackBtn.addEventListener("click", () => {
+      el.workspace.classList.remove("mobile-detail");
+      el.wikiView.classList.remove("mobile-detail-active");
+      if (TD.syncMobileSearchBar) TD.syncMobileSearchBar();
+      if (location.hash.startsWith("#item=") || location.hash.startsWith("#boss=")) {
+        history.replaceState(null, "", location.pathname + location.search);
+      }
+    });
     el.breadcrumbs.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-hist]");
       if (!btn) return;

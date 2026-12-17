@@ -92,6 +92,21 @@
       '<option value="">All stages (no highlight)</option>' +
       BANDS.map((b) => `<option value="${b.id}">Stage ${b.id}: ${esc(b.label)} (${esc(b.rule)})</option>`).join("");
 
+    if (el.pgMobileClassBar) {
+      const mobileCols = [
+        ["all", "All"],
+        ["Melee", "Melee"],
+        ["Ranged", "Ranged"],
+        ["Magic", "Magic"],
+        ["Summon", "Summon"],
+        ["Armor", "Armor"],
+        ["Acc", "Acc"],
+      ];
+      el.pgMobileClassBar.innerHTML = mobileCols
+        .map(([key, lbl]) => `<button type="button" class="pg-cls-pill${key === "all" ? " active" : ""}" data-pg-filter="${key}">${lbl}</button>`)
+        .join("");
+    }
+
     renderPgMatrix();
   }
 
@@ -156,7 +171,7 @@
           ${bossHtml ? `<div class="pg-boss-chips">${bossHtml}</div>` : ""}
         </th>`;
       for (const col of PG_COLS) {
-        html += `<td data-pg-cell="${b.id}:${col}">${renderPgCell(b.id, col)}</td>`;
+        html += `<td data-pg-cell="${b.id}:${col}" data-pg-col-name="${col}">${renderPgCell(b.id, col)}</td>`;
       }
       html += "</tr>";
     }
@@ -189,6 +204,7 @@
         <button type="button" class="t-btn active" data-goto-boss="${esc(b.name)}" style="justify-content:center;">Open Full Boss Page →</button>
       `;
       el.pgDrawer.classList.remove("hidden");
+      TD.syncDrawerBackdrop();
       return;
     }
 
@@ -222,6 +238,7 @@
         ${firstPiece ? `<button type="button" class="t-btn active" data-goto-item="${esc(firstPiece)}" style="justify-content:center;">Open Full Wiki Page →</button>` : ""}
       `;
       el.pgDrawer.classList.remove("hidden");
+      TD.syncDrawerBackdrop();
       return;
     }
 
@@ -252,6 +269,7 @@
       </div>
     `;
     el.pgDrawer.classList.remove("hidden");
+    TD.syncDrawerBackdrop();
   }
 
   function initGrid() {
@@ -304,11 +322,28 @@
     });
     el.pgMatrixBody.addEventListener("mouseleave", hideTooltip);
 
-    el.pgDrawerClose.addEventListener("click", () => el.pgDrawer.classList.add("hidden"));
+    if (el.pgMobileClassBar) {
+      el.pgMobileClassBar.addEventListener("click", (e) => {
+        const pill = e.target.closest("[data-pg-filter]");
+        if (!pill || !el.pgMatrix) return;
+        const val = pill.dataset.pgFilter;
+        for (const p of el.pgMobileClassBar.querySelectorAll(".pg-cls-pill")) {
+          p.classList.toggle("active", p === pill);
+        }
+        if (val === "all") el.pgMatrix.removeAttribute("data-pg-col");
+        else el.pgMatrix.setAttribute("data-pg-col", val);
+      });
+    }
+
+    el.pgDrawerClose.addEventListener("click", () => {
+      el.pgDrawer.classList.add("hidden");
+      TD.syncDrawerBackdrop();
+    });
     el.pgDrawerBody.addEventListener("click", (e) => {
       const gBoss = e.target.closest("[data-goto-boss]");
       if (gBoss) {
         el.pgDrawer.classList.add("hidden");
+        TD.syncDrawerBackdrop();
         TD.setView("wiki", { skipHash: true });
         TD.selectBoss(gBoss.dataset.gotoBoss);
         return;
@@ -316,6 +351,7 @@
       const gItem = e.target.closest("[data-goto-item]");
       if (gItem) {
         el.pgDrawer.classList.add("hidden");
+        TD.syncDrawerBackdrop();
         TD.setView("wiki", { skipHash: true });
         TD.selectItem(gItem.dataset.gotoItem);
         return;
@@ -323,6 +359,7 @@
       const gGraph = e.target.closest("[data-goto-graph]");
       if (gGraph) {
         el.pgDrawer.classList.add("hidden");
+        TD.syncDrawerBackdrop();
         TD.setView("graph", { itemName: gGraph.dataset.gotoGraph });
         return;
       }

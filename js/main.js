@@ -40,6 +40,12 @@
     initWiki,
   } = TD;
 
+  function syncMobileSearchBar() {
+    if (!el.app) return;
+    const hide = state.view !== "wiki" || el.workspace.classList.contains("mobile-detail");
+    el.app.classList.toggle("mobile-hide-search", hide);
+  }
+
   function setView(view, opts = {}) {
     state.view = view;
     for (const tab of el.modeTabs) {
@@ -48,6 +54,11 @@
     el.wikiView.classList.toggle("hidden", view !== "wiki");
     el.gridView.classList.toggle("hidden", view !== "grid");
     el.graphView.classList.toggle("hidden", view !== "graph");
+    if (view !== "grid" && !el.pgDrawer.classList.contains("hidden")) {
+      el.pgDrawer.classList.add("hidden");
+      TD.syncDrawerBackdrop();
+    }
+    syncMobileSearchBar();
     hideTooltip();
 
     if (view === "grid") {
@@ -74,6 +85,7 @@
   }
 
   TD.setView = setView;
+  TD.syncMobileSearchBar = syncMobileSearchBar;
 
   function initFromHash() {
     const h = location.hash || "";
@@ -120,11 +132,21 @@
     el.watchlistBtn.addEventListener("click", () => {
       const closed = el.watchlistDrawer.classList.toggle("hidden");
       el.watchlistBtn.setAttribute("aria-expanded", String(!closed));
+      TD.syncDrawerBackdrop();
     });
     el.closeWatchlistBtn.addEventListener("click", () => {
       el.watchlistDrawer.classList.add("hidden");
       el.watchlistBtn.setAttribute("aria-expanded", "false");
+      TD.syncDrawerBackdrop();
     });
+    if (el.drawerBackdrop) {
+      el.drawerBackdrop.addEventListener("click", () => {
+        el.watchlistDrawer.classList.add("hidden");
+        el.watchlistBtn.setAttribute("aria-expanded", "false");
+        el.pgDrawer.classList.add("hidden");
+        TD.syncDrawerBackdrop();
+      });
+    }
     el.watchlistBody.addEventListener("click", (e) => {
       const unpin = e.target.closest("[data-unpin]");
       if (unpin) {
@@ -139,6 +161,8 @@
         setView("wiki", { skipHash: true });
         selectItem(openBtn.dataset.open);
         el.watchlistDrawer.classList.add("hidden");
+        el.watchlistBtn.setAttribute("aria-expanded", "false");
+        TD.syncDrawerBackdrop();
       }
     });
 
@@ -234,8 +258,17 @@
 
       if (e.key === "Escape") {
         if (!el.groupModal.classList.contains("hidden")) { el.groupModal.classList.add("hidden"); return; }
-        if (!el.watchlistDrawer.classList.contains("hidden")) { el.watchlistDrawer.classList.add("hidden"); return; }
-        if (!el.pgDrawer.classList.contains("hidden")) { el.pgDrawer.classList.add("hidden"); return; }
+        if (!el.watchlistDrawer.classList.contains("hidden")) {
+          el.watchlistDrawer.classList.add("hidden");
+          el.watchlistBtn.setAttribute("aria-expanded", "false");
+          TD.syncDrawerBackdrop();
+          return;
+        }
+        if (!el.pgDrawer.classList.contains("hidden")) {
+          el.pgDrawer.classList.add("hidden");
+          TD.syncDrawerBackdrop();
+          return;
+        }
         if (state.query) {
           el.searchInput.value = "";
           state.query = "";

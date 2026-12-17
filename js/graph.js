@@ -333,11 +333,27 @@
       svg.innerHTML = paths + labels;
     }
 
-    function scheduleRedraw() {
+    function centerViewport() {
+      if (!wrapEl) return;
+      const prefix = embedded ? "eg_" : "fg_";
+      const centerNode = document.getElementById(`${prefix}center`);
+      if (!centerNode) return;
+      const wrapRect = wrapEl.getBoundingClientRect();
+      const nodeRect = centerNode.getBoundingClientRect();
+      const targetLeft = wrapEl.scrollLeft + (nodeRect.left - wrapRect.left) - (wrapEl.clientWidth - nodeRect.width) / 2;
+      const targetTop = wrapEl.scrollTop + (nodeRect.top - wrapRect.top) - (wrapEl.clientHeight - nodeRect.height) / 2;
+      wrapEl.scrollLeft = Math.max(0, targetLeft);
+      if (wrapEl.scrollHeight > wrapEl.clientHeight) {
+        wrapEl.scrollTop = Math.max(0, targetTop);
+      }
+    }
+
+    function scheduleRedraw(shouldCenterMobile = false) {
       if (gState.rafId) cancelAnimationFrame(gState.rafId);
       gState.rafId = requestAnimationFrame(() => {
         gState.rafId = 0;
         drawWires();
+        if (shouldCenterMobile && TD.isMobileViewport()) centerViewport();
       });
     }
 
@@ -363,6 +379,7 @@
           if (gState.trail.length > 8) gState.trail = gState.trail.slice(-8);
         }
         render();
+        if (TD.isMobileViewport()) scheduleRedraw(true);
         stageEl.classList.remove("recentering");
         if (!embedded && state.view === "graph") {
           history.replaceState(null, "", `#view=graph&item=${encodeURIComponent(target.name)}`);
@@ -445,6 +462,7 @@
       recenter,
       render,
       scheduleRedraw,
+      centerViewport,
       back() {
         if (gState.history.length > 1) {
           gState.history.pop();
@@ -477,6 +495,9 @@
 
   function initGraph() {
     el.graphBackBtn.addEventListener("click", () => fullGraph.back());
+    if (el.graphCenterBtn) {
+      el.graphCenterBtn.addEventListener("click", () => fullGraph.centerViewport());
+    }
     el.graphCrumbs.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-gcrumb]");
       if (btn) fullGraph.goCrumb(Number(btn.dataset.gcrumb));
