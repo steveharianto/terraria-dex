@@ -897,6 +897,103 @@
   border-left: 4px solid var(--gold);
 }
 
+.overview-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  gap: 16px;
+  align-items: start;
+}
+
+.overview-demo-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.demo-frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 150px;
+  max-height: 215px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: #080d20;
+  border: 2px solid var(--border);
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55);
+  cursor: zoom-in;
+  padding: 0;
+  transition: border-color 0.12s;
+}
+.demo-frame:hover {
+  border-color: var(--gold);
+}
+.demo-frame.is-loading::after {
+  content: "Loading demo…";
+  position: absolute;
+  font: 700 11px/1 var(--mono);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.demo-media {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 211px;
+  object-fit: contain;
+  transition: opacity 0.15s ease;
+}
+.demo-frame.is-loading .demo-media {
+  opacity: 0;
+}
+
+.demo-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.demo-lbl {
+  font: 800 10px/1 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.demo-zoom-hint {
+  font: 700 10px/1 var(--mono);
+  color: var(--muted);
+}
+
+/* Demo Lightbox Modal */
+.demo-modal-card {
+  width: min(94vw, 940px);
+  max-height: 90vh;
+  border-radius: 12px;
+  border-color: var(--gold);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.demo-modal-body {
+  background: #080d20;
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+}
+.demo-modal-media {
+  display: block;
+  max-width: 100%;
+  max-height: 76vh;
+  width: auto;
+  height: auto;
+  border-radius: 6px;
+}
+
 .overview-lead {
   font-size: 13.5px;
   line-height: 1.5;
@@ -1759,6 +1856,17 @@ button.npc-chip:hover {
   .ov-row {
     grid-template-columns: 1fr;
     gap: 3px;
+  }
+  .overview-split {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .demo-frame {
+    min-height: 130px;
+    max-height: 210px;
+  }
+  .demo-media {
+    max-height: 206px;
   }
 
   .subtabs {

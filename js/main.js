@@ -375,6 +375,15 @@
       }
     });
 
+    const demoModalEl = document.getElementById("demoModal");
+    const closeDemoBtn = document.getElementById("closeDemoModalBtn");
+    if (closeDemoBtn) closeDemoBtn.addEventListener("click", () => TD.closeDemoModal(true));
+    if (demoModalEl) {
+      demoModalEl.addEventListener("click", (e) => {
+        if (e.target === demoModalEl) TD.closeDemoModal(true);
+      });
+    }
+
     // Global keyboard navigation (Spotlight + Wiki)
     document.addEventListener("keydown", (e) => {
       const inInput =
@@ -449,6 +458,8 @@
       }
 
       if (e.key === "Escape") {
+        const dModal = document.getElementById("demoModal");
+        if (dModal && !dModal.classList.contains("hidden")) { TD.closeDemoModal(true); return; }
         if (!el.groupModal.classList.contains("hidden")) { TD.closeGroupModal(true); return; }
         if (!el.watchlistDrawer.classList.contains("hidden")) {
           el.watchlistDrawer.classList.add("hidden");

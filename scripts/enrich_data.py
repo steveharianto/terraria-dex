@@ -2277,6 +2277,54 @@ def apply_image_and_group_fixes(data: dict) -> int:
         data["enemies"] = json.loads(enemies_path.read_text(encoding="utf-8"))
     else:
         data.setdefault("enemies", [])
+    demos_path = DATA_DIR / "demo-files.json"
+    if demos_path.exists():
+        demo_files = json.loads(demos_path.read_text(encoding="utf-8"))
+        demo_map = {}
+        for fn in demo_files:
+            m = re.match(r"^(.+?)_\(demo\)\.(gif|mp4)$", fn, re.I)
+            if not m:
+                continue
+            k = m.group(1).replace("_", " ").lower()
+            if k not in demo_map or (m.group(2).lower() == "gif" and not demo_map[k].endswith(".gif")):
+                demo_map[k] = fn
+        alias_demos = {
+            "Format:C": "Format_C_(demo).gif",
+            "Anti-Gravity Hook": "Gravity_Hook_(demo).gif",
+            "Ultra Absorbent Sponge": "Ultra_Absorbant_Sponge_(demo).gif",
+            "Jack 'O Lantern Launcher": "Jack_O'_Lantern_Launcher_(demo).gif",
+            "Bug Net": "Bug_Net_and_Golden_Bug_Net_(demo).gif",
+            "Golden Bug Net": "Bug_Net_and_Golden_Bug_Net_(demo).gif",
+            "Paper Airplane": "Paper_Airplanes_(demo).gif",
+            "White Paper Airplane": "Paper_Airplanes_(demo).gif",
+        }
+        mob_names = {x["name"] for x in MOBILITY.get("hooks", [])} | {x["name"] for x in MOBILITY.get("mounts", [])}
+        extra_ok = {
+            "Magic Mirror", "Ice Mirror", "Cell Phone", "Shellphone", "Void Bag",
+            "Drill Containment Unit", "Portal Gun", "Rod of Discord", "Rod of Harmony",
+            "Clentaminator", "Actuation Rod", "The Grand Design", "Bottomless Water Bucket",
+            "Ultra Absorbent Sponge", "Staff of Regrowth", "Axe of Regrowth",
+            "Gravedigger's Shovel", "Dirt Rod", "Rubblemaker", "Lawn Mower",
+            "Bug Net", "Golden Bug Net", "Breathing Reed", "Umbrella", "Tragic Umbrella",
+            "Snake Charmer's Flute", "Step Stool", "Digging Molecart", "Lilith's Necklace",
+            "Shield of Cthulhu", "Master Ninja Gear", "Yoyo Bag", "Magic Conch", "Demon Conch",
+        }
+        for item in data.get("items", []):
+            item.pop("demo", None)
+            in_scope = (
+                item.get("cat") in ("weapons", "tools")
+                or item["name"] in mob_names
+                or item["name"] in extra_ok
+                or (item.get("cat") == "summons" and any(re.search(r"mount|minecart", f, re.I) for f in (item.get("fx") or [])))
+            )
+            if not in_scope:
+                continue
+            matched = alias_demos.get(item["name"]) or demo_map.get(item["name"].lower())
+            if not matched:
+                norm = re.sub(r"\s+", " ", item["name"].replace(":", " ")).strip().lower()
+                matched = demo_map.get(norm)
+            if matched:
+                item["demo"] = matched
     for boss in data.get("bosses", []):
         ov = BOSS_IMAGE_OVERRIDES.get(boss["name"])
         if ov and boss.get("img") != ov:

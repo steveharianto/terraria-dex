@@ -48,12 +48,60 @@
   }
 
   function encodeWikiFile(img) {
-    return encodeURIComponent(img).replace(/'/g, "%27");
+    return encodeURIComponent(img).replace(/\(/g, "%28").replace(/\)/g, "%29").replace(/'/g, "%27");
   }
 
   function spriteUrl(img) {
     if (!img) return "";
     return `https://terraria.wiki.gg/images/${encodeWikiFile(img)}`;
+  }
+
+  window.__tdDemoErr = (mediaEl) => {
+    if (!mediaEl || !mediaEl.isConnected) return;
+    const rawDemo = mediaEl.getAttribute("data-demo") || "";
+    const stage = Number(mediaEl.getAttribute("data-stage") || "0");
+    if (rawDemo && stage < 1 && mediaEl.tagName === "IMG") {
+      mediaEl.setAttribute("data-stage", "1");
+      mediaEl.src = `https://terraria.wiki.gg/wiki/Special:FilePath/${encodeWikiFile(rawDemo)}`;
+      return;
+    }
+    const col = mediaEl.closest(".overview-demo-col");
+    if (col) {
+      const split = col.closest(".overview-split");
+      col.remove();
+      if (split) split.classList.remove("overview-split");
+    }
+  };
+
+  let demoModalLastFocus = null;
+  function openDemoModal(itemName, demoFile) {
+    const modal = document.getElementById("demoModal");
+    const title = document.getElementById("demoModalTitle");
+    const body = document.getElementById("demoModalBody");
+    const closeBtn = document.getElementById("closeDemoModalBtn");
+    if (!modal || !title || !body || !demoFile) return;
+    demoModalLastFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    title.textContent = `${itemName} — In-Game Demo`;
+    const url = spriteUrl(demoFile);
+    if (demoFile.toLowerCase().endsWith(".mp4")) {
+      body.innerHTML = `<video class="demo-modal-media" src="${url}" autoplay loop muted playsinline controls></video>`;
+    } else {
+      body.innerHTML = `<img class="demo-modal-media" src="${url}" alt="${esc(itemName)} in-game demonstration" referrerpolicy="no-referrer">`;
+    }
+    modal.classList.remove("hidden");
+    if (closeBtn) closeBtn.focus();
+  }
+
+  function closeDemoModal(restoreFocus = true) {
+    const modal = document.getElementById("demoModal");
+    const body = document.getElementById("demoModalBody");
+    if (!modal) return;
+    modal.classList.add("hidden");
+    if (body) body.innerHTML = "";
+    if (restoreFocus && demoModalLastFocus && demoModalLastFocus.isConnected) {
+      demoModalLastFocus.focus();
+    }
+    demoModalLastFocus = null;
   }
 
   // Resilient 3-stage sprite retry loader to handle wiki CDN rate limits
@@ -491,5 +539,7 @@
     renderWatchlist,
     openGroupModal,
     closeGroupModal,
+    openDemoModal,
+    closeDemoModal,
   });
 })();

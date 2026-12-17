@@ -73,6 +73,7 @@
     getBestModifierForItem,
     esc,
     highlightNumbersHtml,
+    spriteUrl,
     spriteHtml,
     rarityClass,
     useTimeLabel,
@@ -85,6 +86,7 @@
     saveWatchlist,
     renderWatchlist,
     openGroupModal,
+    openDemoModal,
   } = TD;
 
   let activeEmbedGraph = null;
@@ -2557,20 +2559,47 @@
     if (item.res) metaParts.push(`<span class="ov-not-craft">Research: ${item.res}</span>`);
     const metaRow = `<div class="ov-row"><div class="ov-lbl">Item Details</div><div class="ov-val">${metaParts.join("")}</div></div>`;
 
+    let demoColHtml = "";
+    if (item.demo) {
+      const demoSrc = spriteUrl(item.demo);
+      const isMp4 = item.demo.toLowerCase().endsWith(".mp4");
+      const mediaTag = isMp4
+        ? `<video class="demo-media" src="${demoSrc}" autoplay loop muted playsinline onloadeddata="this.parentElement.classList.remove('is-loading')" onerror="window.__tdDemoErr(this)"></video>`
+        : `<img class="demo-media" src="${demoSrc}" alt="${esc(item.name)} in-game demo" loading="lazy" referrerpolicy="no-referrer" data-demo="${esc(item.demo)}" onload="this.parentElement.classList.remove('is-loading')" onerror="window.__tdDemoErr(this)">`;
+      demoColHtml = `
+        <div class="overview-demo-col">
+          <div class="demo-head-row">
+            <span class="demo-lbl">▶ In-Game Demo</span>
+            <span class="demo-zoom-hint">Click to zoom ⤢</span>
+          </div>
+          <button type="button" class="demo-frame is-loading" data-demo-zoom="${esc(item.demo)}" data-demo-name="${esc(item.name)}" title="Click to enlarge demo">
+            ${mediaTag}
+          </button>
+        </div>
+      `;
+    }
+
+    const overviewGridHtml = `
+      <div>
+        <p class="overview-lead">${highlightNumbersHtml(leadText)}</p>
+        <div class="overview-grid">
+          <div class="ov-row"><div class="ov-lbl">What It Is</div><div class="ov-val">${esc(roleWithStat)}</div></div>
+          <div class="ov-row"><div class="ov-lbl">Crafting Bench</div><div class="ov-val">${benchValHtml}</div></div>
+          <div class="ov-row"><div class="ov-lbl">How to Get</div><div class="ov-val">${getParts.join("")}</div></div>
+          ${mobRow}
+          ${bestModRow}
+          ${useParts.length ? `<div class="ov-row"><div class="ov-lbl">Primary Use</div><div class="ov-val">${useParts.join("")}</div></div>` : ""}
+          ${metaRow}
+        </div>
+      </div>
+    `;
+
     return `
       <div class="section">
         <div class="section-head"><span class="section-title">Overview</span></div>
-        <div class="card overview-card">
-          <p class="overview-lead">${highlightNumbersHtml(leadText)}</p>
-          <div class="overview-grid">
-            <div class="ov-row"><div class="ov-lbl">What It Is</div><div class="ov-val">${esc(roleWithStat)}</div></div>
-            <div class="ov-row"><div class="ov-lbl">Crafting Bench</div><div class="ov-val">${benchValHtml}</div></div>
-            <div class="ov-row"><div class="ov-lbl">How to Get</div><div class="ov-val">${getParts.join("")}</div></div>
-            ${mobRow}
-            ${bestModRow}
-            ${useParts.length ? `<div class="ov-row"><div class="ov-lbl">Primary Use</div><div class="ov-val">${useParts.join("")}</div></div>` : ""}
-            ${metaRow}
-          </div>
+        <div class="card overview-card${demoColHtml ? " overview-split" : ""}">
+          ${overviewGridHtml}
+          ${demoColHtml}
         </div>
       </div>
     `;
@@ -3217,6 +3246,8 @@
       }
       const grp = e.target.closest("[data-group]");
       if (grp) { openGroupModal(grp.dataset.group); return; }
+      const demoZoom = e.target.closest("[data-demo-zoom]");
+      if (demoZoom) { openDemoModal(demoZoom.dataset.demoName || "Demo", demoZoom.dataset.demoZoom); return; }
       const bossBtn = e.target.closest("[data-boss]");
       if (bossBtn) { selectBoss(bossBtn.dataset.boss); return; }
       const npcBtn = e.target.closest("[data-npc]");
