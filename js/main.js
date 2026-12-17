@@ -18,6 +18,8 @@
     eventByLower,
     buffByName,
     buffByLower,
+    biomeByName,
+    biomeByLower,
     state,
     el,
     resolveItemByName,
@@ -41,6 +43,7 @@
     selectNpc,
     selectEvent,
     selectBuff,
+    selectBiome,
     openModifiersPage,
     updateNavUi,
     updateKbFocus,
@@ -114,6 +117,8 @@
               ? "#event="
               : state.selected.kind === "buff"
               ? "#buff="
+              : state.selected.kind === "biome"
+              ? "#biome="
               : "#item=";
           history.replaceState(null, "", `${pfx}${encodeURIComponent(state.selected.data.name)}`);
         }
@@ -188,6 +193,14 @@
       const name = safeDecode(mbf[1]);
       if (buffByName.has(name) || buffByLower.has(name.toLowerCase())) {
         selectBuff(name, { skipHash: true, fromHistory });
+        return;
+      }
+    }
+    const mbm = h.match(/biome=([^&]+)/);
+    if (mbm) {
+      const name = safeDecode(mbm[1]);
+      if (biomeByName.has(name) || biomeByLower.has(name.toLowerCase())) {
+        selectBiome(name, { skipHash: true, fromHistory });
         return;
       }
     }
@@ -278,6 +291,15 @@
       if (buffBtn) {
         setView("wiki", { skipHash: true });
         selectBuff(buffBtn.dataset.buff);
+        el.watchlistDrawer.classList.add("hidden");
+        el.watchlistBtn.setAttribute("aria-expanded", "false");
+        TD.syncDrawerBackdrop();
+        return;
+      }
+      const biomeBtn = e.target.closest("[data-biome]");
+      if (biomeBtn) {
+        setView("wiki", { skipHash: true });
+        selectBiome(biomeBtn.dataset.biome);
         el.watchlistDrawer.classList.add("hidden");
         el.watchlistBtn.setAttribute("aria-expanded", "false");
         TD.syncDrawerBackdrop();

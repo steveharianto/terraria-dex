@@ -12,6 +12,7 @@
     npcShopMap,
     eventDropsMap,
     buffSourcesMap,
+    biomeDropsMap,
     state,
     el,
     saveJson,
@@ -249,6 +250,25 @@
             </button>
           `;
         }
+        if (entry.kind === "biome") {
+          const bm = entry.data;
+          const dropCount = (biomeDropsMap.get(bm.name) || []).length;
+          return `
+            <button type="button" role="option" aria-selected="${isAct}" class="spot-row${active}" data-sidx="${i}">
+              <span class="sprite-box">${spriteHtml(bm)}</span>
+              <span class="row-main">
+                <div class="spot-row-head">
+                  <span class="row-title" style="display:flex;align-items:center;gap:6px;">
+                    <span>${esc(bm.name)}</span>
+                    <span class="biome-pill">${esc(bm.tier)}</span>
+                  </span>
+                  ${bm.isFishingHub ? '<span class="stat-chip def">26 crates</span>' : dropCount ? `<span class="stat-chip def">${dropCount} drops</span>` : ""}
+                </div>
+                <div class="spot-row-line">${esc(bm.shortDesc)}</div>
+              </span>
+            </button>
+          `;
+        }
         const it = entry.data;
         const rec = pickPrimaryRecipe(it);
         const ingChips = rec
@@ -417,6 +437,32 @@
             : ""
         }
         <button type="button" class="t-btn active" data-sopen="1" style="justify-content:center;">Open Full ${esc(bf.kind)} Page (Enter)</button>
+      `;
+      return;
+    }
+
+    if (entry.kind === "biome") {
+      const bm = entry.data;
+      el.spotPreview.innerHTML = `
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="hero-sprite biome-sprite" style="width:48px;height:48px;">${spriteHtml(bm, bm.name, true)}</div>
+          <div>
+            <div style="font-size:16px;font-weight:800;color:var(--biome);text-shadow:var(--outline);">${esc(bm.name)}</div>
+            <div style="font-size:12px;color:var(--muted);">${esc(bm.tier)}${bm.pylon ? ` · ${esc(bm.pylon)}` : ""}</div>
+          </div>
+        </div>
+        <div style="font-size:13px;">${esc(bm.shortDesc)}</div>
+        ${
+          bm.crates?.length
+            ? `<div>
+                <div class="cond-lbl" style="margin-bottom:4px;">Biomes Crates</div>
+                <div style="display:flex;flex-wrap:wrap;gap:4px;">
+                  ${bm.crates.slice(0, 6).map((c) => `<button type="button" class="spot-drill-chip" data-sdrill="${esc(c)}">${esc(c)}</button>`).join("")}
+                </div>
+              </div>`
+            : ""
+        }
+        <button type="button" class="t-btn active" data-sopen="1" style="justify-content:center;">Open Full Biome Page (Enter)</button>
       `;
       return;
     }

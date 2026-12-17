@@ -14,6 +14,7 @@
     npcByName,
     eventByName,
     buffByName,
+    biomeByName,
     state,
     el,
     saveJson,
@@ -380,6 +381,22 @@
                   <span class="row-title" style="display:flex;align-items:center;gap:5px;">
                     <span>${esc(bf.name)}</span>
                     <span class="${pCls}">${esc(bf.kind)}</span>
+                  </span>
+                </button>
+                <button type="button" class="icon-btn" data-unpin="${esc(key)}" title="Unpin">✕</button>
+              </div>
+            `;
+          }
+          if (key.startsWith("biome:")) {
+            const bm = biomeByName.get(key.slice(6));
+            if (!bm) return "";
+            return `
+              <div class="drawer-row">
+                <button type="button" class="drawer-row-btn" data-biome="${esc(bm.name)}">
+                  <span class="sprite-box">${spriteHtml(bm)}</span>
+                  <span class="row-title" style="display:flex;align-items:center;gap:5px;">
+                    <span>${esc(bm.name)}</span>
+                    <span class="biome-pill">BIOME</span>
                   </span>
                 </button>
                 <button type="button" class="icon-btn" data-unpin="${esc(key)}" title="Unpin">✕</button>

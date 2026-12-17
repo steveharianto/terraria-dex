@@ -62,6 +62,11 @@
   background: var(--buff-bg);
   border-color: var(--buff-bd);
 }
+.cat-pill[data-cat="biomes"].active {
+  color: var(--biome);
+  background: var(--biome-bg);
+  border-color: var(--biome-bd);
+}
 
 .filter-controls {
   display: flex;
@@ -477,6 +482,9 @@
 .hero-sprite.debuff-sprite {
   border-color: var(--debuff);
 }
+.hero-sprite.biome-sprite {
+  border-color: var(--biome);
+}
 
 .hero-info {
   flex: 1;
@@ -534,6 +542,11 @@
   color: var(--debuff);
   background: var(--debuff-bg);
   border-color: var(--debuff-bd);
+}
+.tag-badge.biome {
+  color: var(--biome);
+  background: var(--biome-bg);
+  border-color: var(--biome-bd);
 }
 
 .hero-stats {
@@ -1080,6 +1093,17 @@ button.npc-chip:hover {
   color: var(--gold);
   background: rgba(250, 204, 21, 0.16);
   border-color: rgba(250, 204, 21, 0.50);
+}
+.biome-pill {
+  font: 700 10px/1 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--biome);
+  background: var(--biome-bg);
+  border: 1px solid var(--biome-bd);
+  padding: 2px 6px;
+  border-radius: 4px;
+  flex-shrink: 0;
 }
 
 /* NPC Happiness & Best Setup */

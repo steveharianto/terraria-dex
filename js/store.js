@@ -17,6 +17,7 @@
     ["bosses", "Bosses"],
     ["npcs", "NPCs"],
     ["events", "Events"],
+    ["biomes", "Biomes"],
     ["buffs", "Buffs"],
     ["weapons", "Weapons"],
     ["armor", "Armor"],
@@ -107,6 +108,8 @@
   const BEST_MODIFIERS = DATA.bestModifiers || [];
   const MODIFIERS = DATA.modifiers || [];
   const BUFFS = DATA.buffs || [];
+  const FISHING_GUIDE = DATA.fishingGuide || {};
+  const BIOMES = DATA.biomes || [];
   const ARMOR_SETS = DATA.armorSets || {};
   const ANY_GROUPS = DATA.anyGroups || {};
 
@@ -142,6 +145,14 @@
   const buffByLower = new Map();
   const buffSourcesMap = new Map();
   const buffSearchMeta = new Map();
+
+  const biomeByName = new Map();
+  const biomeByLower = new Map();
+  const biomeByNpcLabel = new Map();
+  const biomeHappyNpcsMap = new Map();
+  const biomeDropsMap = new Map();
+  const biomeSearchMeta = new Map();
+  const questFishList = [];
 
   function resolveItemByName(name) {
     if (!name) return null;
@@ -334,6 +345,71 @@
     });
   }
 
+  const biomeDropSeen = new Map();
+  function addBiomeDrop(biomeName, entry) {
+    if (!biomeDropsMap.has(biomeName)) return;
+    let seen = biomeDropSeen.get(biomeName);
+    if (!seen) {
+      seen = new Set();
+      biomeDropSeen.set(biomeName, seen);
+    }
+    if (seen.has(entry.item.id)) return;
+    seen.add(entry.item.id);
+    biomeDropsMap.get(biomeName).push(entry);
+  }
+
+  for (const bm of BIOMES) {
+    biomeByName.set(bm.name, bm);
+    biomeByLower.set(bm.name.toLowerCase(), bm);
+    biomeHappyNpcsMap.set(bm.name, { love: [], like: [] });
+    biomeDropsMap.set(bm.name, []);
+    for (const lbl of bm.npcBiome || []) {
+      biomeByNpcLabel.set(lbl.toLowerCase(), bm);
+    }
+    const extra = [
+      bm.tier,
+      bm.shortDesc,
+      bm.pylon,
+      bm.biomeKey,
+      bm.biomeWeapon,
+      bm.notes,
+      ...(bm.ores || []),
+      ...(bm.crates || []),
+      ...(bm.catches || []),
+      ...(bm.bosses || []),
+      ...(bm.chests || []),
+      ...(bm.envKeywords || []),
+    ].filter(Boolean);
+    biomeSearchMeta.set(bm.name, {
+      nameLower: bm.name.toLowerCase(),
+      extraLower: extra.join(" ").toLowerCase(),
+    });
+  }
+
+  for (const npc of NPCS) {
+    const bp = npc.prefs?.biome;
+    if (!bp) continue;
+    for (const lbl of bp.love || []) {
+      const bm = biomeByNpcLabel.get(lbl.toLowerCase());
+      if (bm) biomeHappyNpcsMap.get(bm.name).love.push(npc);
+    }
+    for (const lbl of bp.like || []) {
+      const bm = biomeByNpcLabel.get(lbl.toLowerCase());
+      if (bm) biomeHappyNpcsMap.get(bm.name).like.push(npc);
+    }
+  }
+
+  function findBiomeForEnv(envStr) {
+    if (!envStr) return null;
+    const low = envStr.toLowerCase();
+    for (const bm of BIOMES) {
+      for (const kw of bm.envKeywords || []) {
+        if (low.includes(kw)) return bm;
+      }
+    }
+    return null;
+  }
+
   // Pass 2: Single pass over ITEMS for name/id, search meta, boss drops, bag loot & usedIn
   const usedInSeen = new Map();
   function addUsedIn(targetKey, entry) {
@@ -414,6 +490,17 @@
             qty: d.qty || "1",
             note: d.note || "",
           });
+        } else {
+          const bmMatch = findBiomeForEnv(d.env);
+          if (bmMatch) {
+            addBiomeDrop(bmMatch.name, {
+              item,
+              src: d.src,
+              rate: d.rate || "—",
+              qty: d.qty || "1",
+              note: d.note || "",
+            });
+          }
         }
       }
     }
@@ -452,7 +539,12 @@
     }
     if (item.fx) extra.push(...item.fx);
     if (item.set) extra.push(item.set);
-    if (item.src) extra.push(...item.src);
+    if (item.src) {
+      extra.push(...item.src);
+      if (item.src.some((s) => s.toLowerCase().includes("angler's active daily quest"))) {
+        questFishList.push(item);
+      }
+    }
     if (item.st) {
       for (const bn of item.st.buffs || []) {
         const bObj = buffByName.get(bn) || buffByLower.get(bn.toLowerCase());
@@ -524,6 +616,10 @@
       (a, b2) => (raritySortRank(b2.r) - raritySortRank(a.r)) || a.name.localeCompare(b2.name)
     );
   }
+  for (const list of biomeDropsMap.values()) {
+    list.sort((a, b) => (raritySortRank(b.item.r) - raritySortRank(a.item.r)) || a.item.name.localeCompare(b.item.name));
+  }
+  questFishList.sort((a, b) => a.name.localeCompare(b.name));
   for (const list of usedIn.values()) {
     list.sort((a, b) => (raritySortRank(b.item.r) - raritySortRank(a.item.r)) || a.item.name.localeCompare(b.item.name));
   }
@@ -604,6 +700,8 @@
                 ? eventByName.has(n.slice(6))
                 : n.startsWith("buff:")
                 ? buffByName.has(n.slice(5))
+                : n.startsWith("biome:")
+                ? biomeByName.has(n.slice(6))
                 : byName.has(n))
           )
         : []
@@ -875,6 +973,17 @@
       return { parsed, results };
     }
 
+    if (cat === "biomes") {
+      for (const bm of BIOMES) {
+        if (prog === "pre" && bm.hm) continue;
+        if (prog === "hm" && !bm.hm) continue;
+        const s = scoreMeta(biomeSearchMeta.get(bm.name), parsed.text);
+        if (s <= 0) continue;
+        results.push({ kind: "biome", data: bm, score: s });
+      }
+      return { parsed, results };
+    }
+
     if (cat === "buffs") {
       for (const b of BUFFS) {
         if (prog === "pre" && b.hm) continue;
@@ -911,6 +1020,12 @@
         if (prog === "hm" && !bf.hm) continue;
         const s = scoreMeta(buffSearchMeta.get(bf.name), parsed.text);
         if (s >= 320) results.push({ kind: "buff", data: bf, score: s + 20 });
+      }
+      for (const bm of BIOMES) {
+        if (prog === "pre" && bm.hm) continue;
+        if (prog === "hm" && !bm.hm) continue;
+        const s = scoreMeta(biomeSearchMeta.get(bm.name), parsed.text);
+        if (s >= 320) results.push({ kind: "biome", data: bm, score: s + 25 });
       }
     }
 
@@ -1036,6 +1151,8 @@
     BEST_MODIFIERS,
     MODIFIERS,
     BUFFS,
+    FISHING_GUIDE,
+    BIOMES,
     ARMOR_SETS,
     ANY_GROUPS,
     // Indexes
@@ -1067,6 +1184,14 @@
     buffByLower,
     buffSourcesMap,
     buffSearchMeta,
+    biomeByName,
+    biomeByLower,
+    biomeByNpcLabel,
+    biomeHappyNpcsMap,
+    biomeDropsMap,
+    biomeSearchMeta,
+    questFishList,
+    findBiomeForEnv,
     // State & DOM
     state,
     el,
