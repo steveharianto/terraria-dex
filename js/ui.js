@@ -15,6 +15,7 @@
     eventByName,
     buffByName,
     biomeByName,
+    enemyByName,
     state,
     el,
     saveJson,
@@ -397,6 +398,22 @@
                   <span class="row-title" style="display:flex;align-items:center;gap:5px;">
                     <span>${esc(bm.name)}</span>
                     <span class="biome-pill">BIOME</span>
+                  </span>
+                </button>
+                <button type="button" class="icon-btn" data-unpin="${esc(key)}" title="Unpin">✕</button>
+              </div>
+            `;
+          }
+          if (key.startsWith("enemy:")) {
+            const en = enemyByName.get(key.slice(6));
+            if (!en) return "";
+            return `
+              <div class="drawer-row">
+                <button type="button" class="drawer-row-btn" data-enemy="${esc(en.name)}">
+                  <span class="sprite-box">${spriteHtml(en)}</span>
+                  <span class="row-title" style="display:flex;align-items:center;gap:5px;">
+                    <span>${esc(en.name)}</span>
+                    <span class="enemy-pill">ENEMY</span>
                   </span>
                 </button>
                 <button type="button" class="icon-btn" data-unpin="${esc(key)}" title="Unpin">✕</button>

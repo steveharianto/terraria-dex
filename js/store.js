@@ -17,6 +17,7 @@
     ["bosses", "Bosses"],
     ["npcs", "NPCs"],
     ["events", "Events"],
+    ["enemies", "Enemies"],
     ["biomes", "Biomes"],
     ["buffs", "Buffs"],
     ["weapons", "Weapons"],
@@ -110,6 +111,7 @@
   const BUFFS = DATA.buffs || [];
   const FISHING_GUIDE = DATA.fishingGuide || {};
   const BIOMES = DATA.biomes || [];
+  const ENEMIES = DATA.enemies || [];
   const ARMOR_SETS = DATA.armorSets || {};
   const ANY_GROUPS = DATA.anyGroups || {};
 
@@ -153,6 +155,11 @@
   const biomeDropsMap = new Map();
   const biomeSearchMeta = new Map();
   const questFishList = [];
+
+  const enemyByName = new Map();
+  const enemyByLower = new Map();
+  const enemyDropsMap = new Map();
+  const enemySearchMeta = new Map();
 
   function resolveItemByName(name) {
     if (!name) return null;
@@ -410,6 +417,36 @@
     return null;
   }
 
+  const enemyDropSeen = new Map();
+  function addEnemyDrop(enemyName, entry) {
+    if (!enemyDropsMap.has(enemyName)) return;
+    let seen = enemyDropSeen.get(enemyName);
+    if (!seen) {
+      seen = new Set();
+      enemyDropSeen.set(enemyName, seen);
+    }
+    if (seen.has(entry.item.id)) return;
+    seen.add(entry.item.id);
+    enemyDropsMap.get(enemyName).push(entry);
+  }
+
+  function resolveEnemyByName(rawSrc) {
+    if (!rawSrc) return null;
+    const clean = String(rawSrc).replace(/\s*\(bonus drop\)$/i, "").trim();
+    return enemyByName.get(clean) || enemyByLower.get(clean.toLowerCase()) || null;
+  }
+
+  for (const en of ENEMIES) {
+    enemyByName.set(en.name, en);
+    enemyByLower.set(en.name.toLowerCase(), en);
+    enemyDropsMap.set(en.name, []);
+    const extra = [en.env, en.banner, en.note, en.hp ? "stats" : ""].filter(Boolean);
+    enemySearchMeta.set(en.name, {
+      nameLower: en.name.toLowerCase(),
+      extraLower: extra.join(" ").toLowerCase(),
+    });
+  }
+
   // Pass 2: Single pass over ITEMS for name/id, search meta, boss drops, bag loot & usedIn
   const usedInSeen = new Map();
   function addUsedIn(targetKey, entry) {
@@ -479,6 +516,16 @@
             rate: d.rate || "—",
             qty: d.qty || "1",
             note: d.note || "",
+          });
+        }
+        const enDropper = !boss && !npcDropper ? resolveEnemyByName(d.src) : null;
+        if (enDropper) {
+          addEnemyDrop(enDropper.name, {
+            item,
+            rate: d.rate || "—",
+            qty: d.qty || "1",
+            note: d.note || "",
+            env: d.env || "",
           });
         }
         const evMatch = findEventForEnv(d.env);
@@ -619,6 +666,9 @@
   for (const list of biomeDropsMap.values()) {
     list.sort((a, b) => (raritySortRank(b.item.r) - raritySortRank(a.item.r)) || a.item.name.localeCompare(b.item.name));
   }
+  for (const list of enemyDropsMap.values()) {
+    list.sort((a, b) => (raritySortRank(b.item.r) - raritySortRank(a.item.r)) || a.item.name.localeCompare(b.item.name));
+  }
   questFishList.sort((a, b) => a.name.localeCompare(b.name));
   for (const list of usedIn.values()) {
     list.sort((a, b) => (raritySortRank(b.item.r) - raritySortRank(a.item.r)) || a.item.name.localeCompare(b.item.name));
@@ -702,6 +752,8 @@
                 ? buffByName.has(n.slice(5))
                 : n.startsWith("biome:")
                 ? biomeByName.has(n.slice(6))
+                : n.startsWith("enemy:")
+                ? enemyByName.has(n.slice(6))
                 : byName.has(n))
           )
         : []
@@ -973,6 +1025,17 @@
       return { parsed, results };
     }
 
+    if (cat === "enemies") {
+      for (const en of ENEMIES) {
+        if (prog === "pre" && en.hm) continue;
+        if (prog === "hm" && !en.hm) continue;
+        const s = scoreMeta(enemySearchMeta.get(en.name), parsed.text);
+        if (s <= 0) continue;
+        results.push({ kind: "enemy", data: en, score: s });
+      }
+      return { parsed, results };
+    }
+
     if (cat === "biomes") {
       for (const bm of BIOMES) {
         if (prog === "pre" && bm.hm) continue;
@@ -1026,6 +1089,12 @@
         if (prog === "hm" && !bm.hm) continue;
         const s = scoreMeta(biomeSearchMeta.get(bm.name), parsed.text);
         if (s >= 320) results.push({ kind: "biome", data: bm, score: s + 25 });
+      }
+      for (const en of ENEMIES) {
+        if (prog === "pre" && en.hm) continue;
+        if (prog === "hm" && !en.hm) continue;
+        const s = scoreMeta(enemySearchMeta.get(en.name), parsed.text);
+        if (s >= 360) results.push({ kind: "enemy", data: en, score: s + 15 });
       }
     }
 
@@ -1153,6 +1222,7 @@
     BUFFS,
     FISHING_GUIDE,
     BIOMES,
+    ENEMIES,
     ARMOR_SETS,
     ANY_GROUPS,
     // Indexes
@@ -1192,6 +1262,11 @@
     biomeSearchMeta,
     questFishList,
     findBiomeForEnv,
+    enemyByName,
+    enemyByLower,
+    enemyDropsMap,
+    enemySearchMeta,
+    resolveEnemyByName,
     // State & DOM
     state,
     el,

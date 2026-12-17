@@ -2152,6 +2152,11 @@ def apply_image_and_group_fixes(data: dict) -> int:
     data["buffs"] = BUFFS
     data["fishingGuide"] = FISHING_GUIDE
     data["biomes"] = BIOMES
+    enemies_path = DATA_DIR / "enemies.json"
+    if enemies_path.exists():
+        data["enemies"] = json.loads(enemies_path.read_text(encoding="utf-8"))
+    else:
+        data.setdefault("enemies", [])
     for boss in data.get("bosses", []):
         ov = BOSS_IMAGE_OVERRIDES.get(boss["name"])
         if ov and boss.get("img") != ov:

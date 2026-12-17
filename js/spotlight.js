@@ -13,6 +13,7 @@
     eventDropsMap,
     buffSourcesMap,
     biomeDropsMap,
+    enemyDropsMap,
     state,
     el,
     saveJson,
@@ -269,6 +270,25 @@
             </button>
           `;
         }
+        if (entry.kind === "enemy") {
+          const en = entry.data;
+          const dropCount = (enemyDropsMap.get(en.name) || []).length;
+          return `
+            <button type="button" role="option" aria-selected="${isAct}" class="spot-row${active}" data-sidx="${i}">
+              <span class="sprite-box">${spriteHtml(en)}</span>
+              <span class="row-main">
+                <div class="spot-row-head">
+                  <span class="row-title" style="display:flex;align-items:center;gap:6px;">
+                    <span>${esc(en.name)}</span>
+                    <span class="enemy-pill">ENEMY</span>
+                  </span>
+                  ${en.hp ? `<span class="stat-chip dmg">${esc(en.hp.split(" / ")[0])} HP</span>` : `<span class="stat-chip">${dropCount} drops</span>`}
+                </div>
+                <div class="spot-row-line">${esc(en.env || "Various")}${en.note ? ` · ${esc(en.note)}` : ""}</div>
+              </span>
+            </button>
+          `;
+        }
         const it = entry.data;
         const rec = pickPrimaryRecipe(it);
         const ingChips = rec
@@ -463,6 +483,33 @@
             : ""
         }
         <button type="button" class="t-btn active" data-sopen="1" style="justify-content:center;">Open Full Biome Page (Enter)</button>
+      `;
+      return;
+    }
+
+    if (entry.kind === "enemy") {
+      const en = entry.data;
+      const drops = enemyDropsMap.get(en.name) || [];
+      el.spotPreview.innerHTML = `
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="hero-sprite enemy-sprite" style="width:48px;height:48px;">${spriteHtml(en, en.name, true)}</div>
+          <div>
+            <div style="font-size:16px;font-weight:800;color:var(--enemy);text-shadow:var(--outline);">${esc(en.name)}</div>
+            <div style="font-size:12px;color:var(--muted);">${esc(en.env || "Various")}${en.hp ? ` · ${esc(en.hp.split(" / ")[0])} HP` : ""}</div>
+          </div>
+        </div>
+        ${en.note ? `<div style="font-size:13px;">${esc(en.note)}</div>` : ""}
+        ${
+          drops.length
+            ? `<div>
+                <div class="cond-lbl" style="margin-bottom:4px;">Notable Drops (${drops.length})</div>
+                <div style="display:flex;flex-wrap:wrap;gap:4px;">
+                  ${drops.slice(0, 6).map((d) => `<button type="button" class="spot-drill-chip" data-sdrill="${esc(d.item.name)}">${esc(d.item.name)}</button>`).join("")}
+                </div>
+              </div>`
+            : ""
+        }
+        <button type="button" class="t-btn active" data-sopen="1" style="justify-content:center;">Open Full Enemy Page (Enter)</button>
       `;
       return;
     }

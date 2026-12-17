@@ -67,6 +67,11 @@
   background: var(--biome-bg);
   border-color: var(--biome-bd);
 }
+.cat-pill[data-cat="enemies"].active {
+  color: var(--enemy);
+  background: var(--enemy-bg);
+  border-color: var(--enemy-bd);
+}
 
 .filter-controls {
   display: flex;
@@ -485,6 +490,9 @@
 .hero-sprite.biome-sprite {
   border-color: var(--biome);
 }
+.hero-sprite.enemy-sprite {
+  border-color: var(--enemy);
+}
 
 .hero-info {
   flex: 1;
@@ -547,6 +555,11 @@
   color: var(--biome);
   background: var(--biome-bg);
   border-color: var(--biome-bd);
+}
+.tag-badge.enemy {
+  color: var(--enemy);
+  background: var(--enemy-bg);
+  border-color: var(--enemy-bd);
 }
 
 .hero-stats {
@@ -1101,6 +1114,17 @@ button.npc-chip:hover {
   color: var(--biome);
   background: var(--biome-bg);
   border: 1px solid var(--biome-bd);
+  padding: 2px 6px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+.enemy-pill {
+  font: 700 10px/1 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--enemy);
+  background: var(--enemy-bg);
+  border: 1px solid var(--enemy-bd);
   padding: 2px 6px;
   border-radius: 4px;
   flex-shrink: 0;

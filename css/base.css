@@ -39,6 +39,9 @@
   --biome: #38bdf8;
   --biome-bg: rgba(14, 165, 233, 0.20);
   --biome-bd: rgba(56, 189, 248, 0.50);
+  --enemy: #fbbf24;
+  --enemy-bg: rgba(245, 158, 11, 0.20);
+  --enemy-bd: rgba(251, 191, 36, 0.50);
   --green: #86efac;
   --orange: #fdba74;
   --red: #fca5a5;

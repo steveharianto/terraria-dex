@@ -19,6 +19,7 @@
     BUFFS,
     FISHING_GUIDE,
     BIOMES,
+    ENEMIES,
     ARMOR_SETS,
     ANY_GROUPS,
     byName,
@@ -48,6 +49,10 @@
     biomeDropsMap,
     questFishList,
     findBiomeForEnv,
+    enemyByName,
+    enemyByLower,
+    enemyDropsMap,
+    resolveEnemyByName,
     state,
     el,
     resolveItemByName,
@@ -135,6 +140,7 @@
       state.cat === "npcs" ||
       parsed.eventOnly ||
       state.cat === "events" ||
+      state.cat === "enemies" ||
       state.cat === "biomes" ||
       state.cat === "buffs"
     ) {
@@ -183,6 +189,7 @@
     const isBoss = state.cat === "bosses" || state.query.trim().startsWith("!");
     const isNpc = state.cat === "npcs" || state.query.trim().startsWith("$");
     const isEvent = state.cat === "events" || state.query.trim().startsWith("~");
+    const isEnemy = state.cat === "enemies";
     const isBiome = state.cat === "biomes";
     const isBuff = state.cat === "buffs";
     const unit = isBoss
@@ -191,6 +198,8 @@
       ? (total === 1 ? "NPC" : "NPCs")
       : isEvent
       ? (total === 1 ? "event" : "events")
+      : isEnemy
+      ? (total === 1 ? "enemy" : "enemies")
       : isBiome
       ? (total === 1 ? "biome" : "biomes")
       : isBuff
@@ -302,6 +311,20 @@
           </span>
           ${bm.isFishingHub ? '<span class="stat-chip def">26 crates</span>' : dropCount ? `<span class="stat-chip def">${dropCount} drops</span>` : ""}
         `;
+      } else if (entry.kind === "enemy") {
+        const en = entry.data;
+        const dropCount = (enemyDropsMap.get(en.name) || []).length;
+        btn.innerHTML = `
+          <span class="sprite-box">${spriteHtml(en, null, false, true)}</span>
+          <span class="row-main">
+            <div class="row-title" style="display:flex;align-items:center;gap:6px;">
+              <span>${esc(en.name)}</span>
+              <span class="enemy-pill">${en.hm ? "HM" : "PRE-HM"}</span>
+            </div>
+            <div class="row-sub-text">${esc(en.env || "Various")}</div>
+          </span>
+          ${en.hp ? `<span class="stat-chip dmg">${esc(en.hp.split(" / ")[0])} HP</span>` : `<span class="stat-chip">${dropCount} drops</span>`}
+        `;
       } else {
         const item = entry.data;
         const hint = getQuickHint(item.name);
@@ -353,6 +376,10 @@
       data = typeof nameOrObj === "string"
         ? (biomeByName.get(nameOrObj) || biomeByLower.get(nameOrObj.toLowerCase()) || biomeByNpcLabel.get(nameOrObj.toLowerCase()))
         : nameOrObj;
+    } else if (kind === "enemy") {
+      data = typeof nameOrObj === "string"
+        ? (resolveEnemyByName(nameOrObj) || enemyByName.get(nameOrObj) || enemyByLower.get(nameOrObj.toLowerCase()))
+        : nameOrObj;
     } else {
       data = typeof nameOrObj === "string" ? resolveItemByName(nameOrObj) : nameOrObj;
       if (!data && typeof nameOrObj === "string" && ANY_GROUPS[nameOrObj]) {
@@ -390,6 +417,8 @@
           ? "#buff="
           : kind === "biome"
           ? "#biome="
+          : kind === "enemy"
+          ? "#enemy="
           : "#item=";
       const nextHash = `${prefix}${encodeURIComponent(data.name)}`;
       if (location.hash !== nextHash) {
@@ -410,6 +439,7 @@
     else if (kind === "event") renderEventDetail(data);
     else if (kind === "buff") renderBuffDetail(data);
     else if (kind === "biome") renderBiomeDetail(data);
+    else if (kind === "enemy") renderEnemyDetail(data);
     else renderDetail();
     syncSelectedRowClass();
     if (TD.updatePageTitle) TD.updatePageTitle();
@@ -437,6 +467,10 @@
 
   function selectBiome(nameOrBiome, opts = {}) {
     selectEntry("biome", nameOrBiome, opts);
+  }
+
+  function selectEnemy(nameOrEnemy, opts = {}) {
+    selectEntry("enemy", nameOrEnemy, opts);
   }
 
   function openModifiersPage(opts = {}) {
@@ -528,6 +562,8 @@
         ? `buff:${name}`
         : state.selected.kind === "biome"
         ? `biome:${name}`
+        : state.selected.kind === "enemy"
+        ? `enemy:${name}`
         : name;
     const pinned = state.watchlist.includes(pinKey);
     if (
@@ -535,7 +571,8 @@
       state.selected.kind === "npc" ||
       state.selected.kind === "event" ||
       state.selected.kind === "buff" ||
-      state.selected.kind === "biome"
+      state.selected.kind === "biome" ||
+      state.selected.kind === "enemy"
     ) {
       el.detailActions.innerHTML = `
         <button type="button" class="t-btn nav-btn ${pinned ? "active" : ""}" id="pinItemBtn">${pinned ? "★ Pinned" : "☆ Pin"}</button>
@@ -1028,8 +1065,11 @@
       return shown
         .map((d) => {
           const bMatch = d.src ? bossByAlias.get(d.src.toLowerCase()) : null;
+          const enMatch = !bMatch && d.src ? resolveEnemyByName(d.src) : null;
           const srcCell = bMatch
             ? `<button type="button" class="src-name-btn" data-boss="${esc(bMatch.name)}">${esc(d.src)}</button> <span class="boss-pill">BOSS</span>`
+            : enMatch
+            ? `<button type="button" class="src-name-btn" style="color:var(--enemy);" data-enemy="${esc(enMatch.name)}">${esc(d.src)}</button>`
             : esc(d.src || ev.name);
           return `<tr>
             <td><button type="button" class="tree-link ${rarityClass(d.item.r)}" data-open="${esc(d.item.name)}"><span class="sprite-box">${spriteHtml(d.item)}</span><span>${esc(d.item.name)}</span></button>${d.note ? `<span class="note-inline">${esc(d.note)}</span>` : ""}</td>
@@ -1620,8 +1660,11 @@
       return shown
         .map((d) => {
           const bMatch = d.src ? bossByAlias.get(d.src.toLowerCase()) : null;
+          const enMatch = !bMatch && d.src ? resolveEnemyByName(d.src) : null;
           const srcCell = bMatch
             ? `<button type="button" class="src-name-btn" data-boss="${esc(bMatch.name)}">${esc(d.src)}</button> <span class="boss-pill">BOSS</span>`
+            : enMatch
+            ? `<button type="button" class="src-name-btn" style="color:var(--enemy);" data-enemy="${esc(enMatch.name)}">${esc(d.src)}</button>`
             : esc(d.src || bm.name);
           return `<tr>
             <td><button type="button" class="tree-link ${rarityClass(d.item.r)}" data-open="${esc(d.item.name)}"><span class="sprite-box">${spriteHtml(d.item)}</span><span>${esc(d.item.name)}</span></button>${d.note ? `<span class="note-inline">${esc(d.note)}</span>` : ""}</td>
@@ -1658,6 +1701,88 @@
         if (tbody) tbody.innerHTML = renderDropRows(drops, e.target.value);
       });
     }
+  }
+
+  // Enemy / Bestiary detail view
+  function renderEnemyDetail(en) {
+    destroyEmbedGraph();
+    const drops = enemyDropsMap.get(en.name) || [];
+    const statChips = [];
+    if (en.hp) statChips.push(`<div class="hero-stat"><span class="hero-stat-lbl">HP (Classic/Exp/Mst)</span><span class="hero-stat-val hp">${esc(en.hp)}</span></div>`);
+    if (en.dmg) statChips.push(`<div class="hero-stat"><span class="hero-stat-lbl">Damage</span><span class="hero-stat-val dmg">${esc(en.dmg)}</span></div>`);
+    if (en.def) statChips.push(`<div class="hero-stat"><span class="hero-stat-lbl">Defense</span><span class="hero-stat-val def">${esc(en.def)}</span></div>`);
+    if (en.kb) statChips.push(`<div class="hero-stat"><span class="hero-stat-lbl">KB Resist</span><span class="hero-stat-val">${esc(en.kb)}</span></div>`);
+    if (!statChips.length) {
+      statChips.push(`<div class="hero-stat"><span class="hero-stat-lbl">Known Drops</span><span class="hero-stat-val def">${drops.length}</span></div>`);
+    }
+
+    const heroHtml = `
+      <div class="hero">
+        <div class="hero-sprite enemy-sprite">${spriteHtml(en, en.name, true)}</div>
+        <div class="hero-info">
+          <div class="hero-title-row">
+            <h1 class="hero-name" style="color:var(--enemy);">${esc(en.name)}</h1>
+            <span class="tag-badge enemy">Enemy</span>
+            ${en.hm ? '<span class="tag-badge hm">Hardmode</span>' : '<span class="tag-badge">Pre-HM</span>'}
+          </div>
+          <div class="hero-stats">${statChips.join("")}</div>
+        </div>
+      </div>
+    `;
+
+    const evMatch = en.env ? findEventForEnv(en.env) : null;
+    const bmMatch = !evMatch && en.env ? findBiomeForEnv(en.env) : null;
+    const locValHtml = evMatch
+      ? `<button type="button" class="src-name-btn" style="color:var(--event);" data-event="${esc(evMatch.name)}">${esc(en.env)} →</button>`
+      : bmMatch
+      ? `<button type="button" class="src-name-btn" style="color:var(--biome);" data-biome="${esc(bmMatch.name)}">${esc(en.env)} →</button>`
+      : esc(en.env || "Various");
+
+    const bannerItem = en.banner ? byName.get(en.banner) : null;
+    const bannerRowHtml = bannerItem
+      ? `<div style="margin-top:10px;"><button type="button" class="ing-row" data-open="${esc(bannerItem.name)}"><span class="ing-left"><span class="sprite-box">${spriteHtml(bannerItem)}</span><span class="ing-name ${rarityClass(bannerItem.r)}">${esc(bannerItem.name)}</span></span><span class="ing-hint">50 kills · +50% DMG / -25% DMG taken vs ${esc(en.name)}</span></button></div>`
+      : "";
+
+    const whereHtml = `
+      <div class="section">
+        <div class="section-head"><span class="section-title">Where to Find &amp; Spawn Info</span></div>
+        <div class="card">
+          <div class="cond-grid" style="margin-bottom:${en.note || bannerRowHtml ? "10px" : "0"};">
+            <div class="cond-box"><div class="cond-lbl">Biome / Event</div><div class="cond-val">${locValHtml}</div></div>
+            <div class="cond-box"><div class="cond-lbl">Progression</div><div class="cond-val">${en.hm ? "Hardmode" : "Pre-Hardmode"}</div></div>
+          </div>
+          ${en.note ? `<ul class="spawn-list"><li>${highlightNumbersHtml(en.note)}</li></ul>` : ""}
+          ${bannerRowHtml}
+        </div>
+      </div>
+    `;
+
+    const dropsHtml = `
+      <div class="section">
+        <div class="section-head"><span class="section-title">Drops (${drops.length})</span></div>
+        <div class="card">
+          ${
+            drops.length
+              ? `<table class="data-table"><thead><tr><th>Item</th><th>Stat</th><th>Rate</th><th>Qty</th></tr></thead><tbody>
+                  ${drops
+                    .map(
+                      (d) => `<tr>
+                      <td><button type="button" class="tree-link ${rarityClass(d.item.r)}" data-open="${esc(d.item.name)}"><span class="sprite-box">${spriteHtml(d.item)}</span><span>${esc(d.item.name)}</span></button>${d.note ? `<span class="note-inline">${esc(d.note)}</span>` : ""}</td>
+                      <td>${primaryStatChip(d.item) || "—"}</td>
+                      <td class="rate-cell">${esc(d.rate)}</td>
+                      <td>${esc(d.qty)}</td>
+                    </tr>`
+                    )
+                    .join("")}
+                </tbody></table>`
+              : '<div class="empty-note">No direct item drops listed.</div>'
+          }
+        </div>
+      </div>
+    `;
+
+    el.detailBody.innerHTML = heroHtml + whereHtml + dropsHtml;
+    el.detailBody.scrollTop = 0;
   }
 
   // Item detail view helpers
@@ -1841,6 +1966,10 @@
         const bMatch = bossByAlias.get(d.src.toLowerCase());
         if (bMatch) {
           return `<button type="button" class="ov-inline-chip" data-boss="${esc(bMatch.name)}"><span>${esc(d.src)}</span><span class="boss-pill">BOSS</span>${d.rate ? `<span class="rate-cell">${esc(d.rate)}</span>` : ""}</button>`;
+        }
+        const enMatch = resolveEnemyByName(d.src);
+        if (enMatch) {
+          return `<button type="button" class="ov-inline-chip" data-enemy="${esc(enMatch.name)}"><span style="color:var(--enemy);">${esc(d.src)}</span>${d.rate ? `<span class="rate-cell">${esc(d.rate)}</span>` : ""}</button>`;
         }
         return `<button type="button" class="ov-inline-chip" data-search="${esc(d.src)}"><span>${esc(d.src)}</span>${d.rate ? `<span class="rate-cell">${esc(d.rate)}</span>` : ""}</button>`;
       }).join("");
@@ -2148,8 +2277,11 @@
               ${item.drops
                 .map((d) => {
                   const bMatch = bossByAlias.get(d.src.toLowerCase());
+                  const enMatch = !bMatch ? resolveEnemyByName(d.src) : null;
                   const nameCell = bMatch
                     ? `<button type="button" class="src-name-btn" data-boss="${esc(bMatch.name)}">${esc(d.src)}</button> <span class="boss-pill">BOSS</span>`
+                    : enMatch
+                    ? `<button type="button" class="src-name-btn" style="color:var(--enemy);" data-enemy="${esc(enMatch.name)}">${esc(d.src)}</button>`
                     : `<button type="button" class="src-name-btn" data-search="${esc(d.src)}">${esc(d.src)}</button>`;
                   const subLines = [];
                   if (bMatch) subLines.push(bMatch.shortSpawn);
@@ -2501,6 +2633,8 @@
       if (buffBtn) { selectBuff(buffBtn.dataset.buff); return; }
       const biomeBtn = e.target.closest("[data-biome]");
       if (biomeBtn) { selectBiome(biomeBtn.dataset.biome); return; }
+      const enemyBtn = e.target.closest("[data-enemy]");
+      if (enemyBtn) { selectEnemy(enemyBtn.dataset.enemy); return; }
       const openBtn = e.target.closest("[data-open]");
       if (openBtn) { selectItem(openBtn.dataset.open); return; }
       const searchBtn = e.target.closest("[data-search]");
@@ -2565,6 +2699,8 @@
           ? `buff:${state.selected.data.name}`
           : state.selected.kind === "biome"
           ? `biome:${state.selected.data.name}`
+          : state.selected.kind === "enemy"
+          ? `enemy:${state.selected.data.name}`
           : state.selected.data.name;
       const idx = state.watchlist.indexOf(pinKey);
       if (idx >= 0) state.watchlist.splice(idx, 1);
@@ -2599,6 +2735,7 @@
         location.hash.startsWith("#event=") ||
         location.hash.startsWith("#buff=") ||
         location.hash.startsWith("#biome=") ||
+        location.hash.startsWith("#enemy=") ||
         location.hash.startsWith("#ref=")
       ) {
         history.replaceState(null, "", location.pathname + location.search);
@@ -2627,6 +2764,7 @@
     selectEvent,
     selectBuff,
     selectBiome,
+    selectEnemy,
     openModifiersPage,
     updateNavUi,
     updateKbFocus,
@@ -2637,6 +2775,7 @@
     renderModifiersPage,
     renderBuffDetail,
     renderBiomeDetail,
+    renderEnemyDetail,
     renderDetail,
     initFilterPills,
     initWiki,
