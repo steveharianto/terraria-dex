@@ -22,6 +22,7 @@
     getQuickHint,
     queryItemsAndBosses,
     searchModifiers,
+    searchMobility,
     esc,
     spriteHtml,
     rarityClass,
@@ -110,6 +111,8 @@
       const { results } = queryItemsAndBosses(raw, { cat: "all", src: "any", prog: "all" });
       const modHits = searchModifiers ? searchModifiers(raw) : [];
       if (modHits.length) results.push(...modHits);
+      const mobHits = searchMobility ? searchMobility(raw) : [];
+      if (mobHits.length) results.push(...mobHits);
       results.sort((a, b) => {
         if (b.score !== a.score) return b.score - a.score;
         if (a.kind !== b.kind) return a.kind === "boss" ? -1 : 1;
@@ -145,6 +148,23 @@
         const active = isAct ? " active" : "";
         if (entry.kind === "ref") {
           const r = entry.data;
+          if (r.id === "mobility") {
+            return `
+              <button type="button" role="option" aria-selected="${isAct}" class="spot-row${active}" data-sidx="${i}">
+                <span class="sprite-box" style="color:var(--accent);font-size:16px;">✦</span>
+                <span class="row-main">
+                  <div class="spot-row-head">
+                    <span class="row-title" style="display:flex;align-items:center;gap:6px;color:var(--accent);">
+                      <span>${esc(r.name)}</span>
+                      <span class="mod-pool-pill">COMPARE</span>
+                    </span>
+                    <span class="stat-chip def">98 items</span>
+                  </div>
+                  <div class="spot-row-line">Compare flight time, height, speed, hover, hook reach &amp; mount speeds</div>
+                </span>
+              </button>
+            `;
+          }
           const m = r.mod;
           const statSummary = m
             ? Object.entries(m.stats || {})
@@ -322,6 +342,20 @@
 
     if (entry.kind === "ref") {
       const r = entry.data;
+      if (r.id === "mobility") {
+        el.spotPreview.innerHTML = `
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div class="hero-sprite" style="width:48px;height:48px;font-size:22px;color:var(--accent);">✦</div>
+            <div>
+              <div style="font-size:16px;font-weight:800;color:var(--accent);text-shadow:var(--outline);">${esc(r.name)}</div>
+              <div style="font-size:12px;color:var(--muted);">44 Wings · 27 Hooks · 27 Mounts</div>
+            </div>
+          </div>
+          <div style="font-size:13px;color:var(--muted);">Sortable comparison of flight time, max height (tiles), horizontal speed, hover ability, hook reach/count, and mount top speeds.</div>
+          <button type="button" class="t-btn active" data-sopen="1" style="justify-content:center;">Open Comparison Table (Enter)</button>
+        `;
+        return;
+      }
       const m = r.mod;
       el.spotPreview.innerHTML = `
         <div style="display:flex;align-items:center;gap:10px;">
@@ -563,7 +597,11 @@
     }
     if (entry.kind === "ref") {
       TD.setView("wiki", { skipHash: true });
-      TD.openModifiersPage({ pool: entry.data.pool || "all", q: entry.data.q || "" });
+      if (entry.data.id === "mobility") {
+        TD.openMobilityPage({ tab: entry.data.tab || "wings", q: entry.data.q || "" });
+      } else {
+        TD.openModifiersPage({ pool: entry.data.pool || "all", q: entry.data.q || "" });
+      }
       return;
     }
     TD.setView("wiki", { skipHash: true });

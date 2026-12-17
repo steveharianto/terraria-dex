@@ -1341,6 +1341,29 @@ button.npc-chip:hover {
   background: rgba(250, 204, 21, 0.12);
 }
 
+/* Sortable Mobility Table Headers */
+.th-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+.th-sort:hover { color: #fff; }
+.th-sort.active { color: var(--gold); }
+.mob-badge-inf {
+  font: 700 10px/1 var(--mono);
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: var(--accent);
+  background: var(--accent-bg);
+  border: 1px solid rgba(125, 211, 252, 0.45);
+}
+
 .tree-link {
   display: inline-flex;
   align-items: center;

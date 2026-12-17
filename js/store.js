@@ -112,6 +112,7 @@
   const FISHING_GUIDE = DATA.fishingGuide || {};
   const BIOMES = DATA.biomes || [];
   const ENEMIES = DATA.enemies || [];
+  const MOBILITY = DATA.mobility || { wings: [], hooks: [], mounts: [] };
   const ARMOR_SETS = DATA.armorSets || {};
   const ANY_GROUPS = DATA.anyGroups || {};
 
@@ -160,6 +161,12 @@
   const enemyByLower = new Map();
   const enemyDropsMap = new Map();
   const enemySearchMeta = new Map();
+  const mobilityByItem = new Map();
+  for (const type of ["wings", "hooks", "mounts"]) {
+    for (const entry of MOBILITY[type] || []) {
+      mobilityByItem.set(entry.name, { type, ...entry });
+    }
+  }
 
   function resolveItemByName(name) {
     if (!name) return null;
@@ -1205,6 +1212,43 @@
     return out;
   }
 
+  function searchMobility(rawQuery) {
+    const q = (rawQuery || "").trim().toLowerCase();
+    if (!q || q.startsWith("!") || q.startsWith("$") || q.startsWith("~") || q.startsWith("@") || q.startsWith("#")) {
+      return [];
+    }
+    const hits = [];
+    if ("wings".includes(q) || q.includes("wing") || q.includes("flight") || q.includes("hover")) {
+      hits.push({
+        kind: "ref",
+        data: { id: "mobility", name: "Wings Comparison Table", tab: "wings", q: "" },
+        score: q === "wings" ? 970 : 680,
+      });
+    }
+    if ("hooks".includes(q) || q.includes("hook") || q.includes("grapple")) {
+      hits.push({
+        kind: "ref",
+        data: { id: "mobility", name: "Grappling Hooks Comparison Table", tab: "hooks", q: "" },
+        score: q === "hooks" ? 970 : 680,
+      });
+    }
+    if ("mounts".includes(q) || q.includes("mount")) {
+      hits.push({
+        kind: "ref",
+        data: { id: "mobility", name: "Mounts Comparison Table", tab: "mounts", q: "" },
+        score: q === "mounts" ? 970 : 680,
+      });
+    }
+    if (!hits.length && ("mobility".includes(q) || q.includes("mobility"))) {
+      hits.push({
+        kind: "ref",
+        data: { id: "mobility", name: "Wings, Hooks & Mounts Comparison", tab: "wings", q: "" },
+        score: 950,
+      });
+    }
+    return hits;
+  }
+
   window.TerrariaDex = {
     // Constants & datasets
     CATEGORIES,
@@ -1223,6 +1267,7 @@
     FISHING_GUIDE,
     BIOMES,
     ENEMIES,
+    MOBILITY,
     ARMOR_SETS,
     ANY_GROUPS,
     // Indexes
@@ -1267,6 +1312,7 @@
     enemyDropsMap,
     enemySearchMeta,
     resolveEnemyByName,
+    mobilityByItem,
     // State & DOM
     state,
     el,
@@ -1292,5 +1338,6 @@
     queryItemsAndBosses,
     getBestModifierForItem,
     searchModifiers,
+    searchMobility,
   };
 })();

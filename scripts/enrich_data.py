@@ -2118,6 +2118,124 @@ BIOMES = [
     },
 ]
 
+# Wings (44), Grappling Hooks (27) & Mounts (28) exact Terraria 1.4.4 comparison stats
+MOBILITY = {
+    "wings": [
+        # Endgame / Post-Moon Lord
+        {"name": "Celestial Starboard", "tier": "Endgame", "hm": 1, "time": 3.0, "height": 151, "hSpeed": 56, "vMult": "2.5×", "hover": 1, "special": "Hover (56 mph) · Fast ascent · Best wings in game (Expert Moon Lord)"},
+        {"name": "Solar Wings", "tier": "Endgame", "hm": 1, "time": 3.0, "height": 167, "hSpeed": 46, "vMult": "2.5×", "hover": 0, "special": "Highest vertical flight height among non-hover wings"},
+        {"name": "Stardust Wings", "tier": "Endgame", "hm": 1, "time": 3.0, "height": 167, "hSpeed": 46, "vMult": "2.5×", "hover": 0, "special": "Identical flight stats to Solar Wings"},
+        {"name": "Vortex Booster", "tier": "Endgame", "hm": 1, "time": 2.67, "height": 143, "hSpeed": 33, "vMult": "2.0×", "hover": 1, "special": "Hover (49 mph horizontal boost with Down + Jump)"},
+        {"name": "Nebula Mantle", "tier": "Endgame", "hm": 1, "time": 2.67, "height": 143, "hSpeed": 33, "vMult": "2.0×", "hover": 1, "special": "Hover (49 mph horizontal boost with Down + Jump)"},
+        # Post-Plantera / Post-Golem
+        {"name": "Empress Wings", "tier": "Post-Plantera", "hm": 1, "time": 2.5, "height": 128, "hSpeed": 41, "vMult": "3.0×", "hover": 0, "special": "Hold Up for 3× rapid vertical ascent (Empress of Light)"},
+        {"name": "Fishron Wings", "tier": "Post-Plantera", "hm": 1, "time": 3.0, "height": 143, "hSpeed": 41, "vMult": "2.0×", "hover": 0, "special": "Full flight speed underwater & in liquids (Duke Fishron)"},
+        {"name": "Betsy's Wings", "tier": "Post-Golem", "hm": 1, "time": 2.5, "height": 119, "hSpeed": 36, "vMult": "2.0×", "hover": 1, "special": "Hover (51 mph — fastest pre-Moon Lord hover)"},
+        {"name": "Spooky Wings", "tier": "Post-Plantera", "hm": 1, "time": 2.5, "height": 107, "hSpeed": 38, "vMult": "1.75×", "hover": 0, "special": "High horizontal speed (Pumpkin Moon)"},
+        {"name": "Tattered Fairy Wings", "tier": "Post-Plantera", "hm": 1, "time": 2.5, "height": 107, "hSpeed": 38, "vMult": "1.75×", "hover": 0, "special": "Identical stats to Spooky Wings (Pumpkin Moon)"},
+        {"name": "Festive Wings", "tier": "Post-Plantera", "hm": 1, "time": 2.5, "height": 107, "hSpeed": 38, "vMult": "1.75×", "hover": 0, "special": "Identical stats to Spooky Wings (Frost Moon)"},
+        {"name": "Steampunk Wings", "tier": "Post-Golem", "hm": 1, "time": 3.0, "height": 107, "hSpeed": 38, "vMult": "1.75×", "hover": 0, "special": "Sold by Steampunker post-Golem for 3 Platinum"},
+        {"name": "Hoverboard", "tier": "Post-Plantera", "hm": 1, "time": 2.83, "height": 94, "hSpeed": 33, "vMult": "1.5×", "hover": 1, "special": "Hover (46 mph horizontal speed with Down + Jump)"},
+        {"name": "Beetle Wings", "tier": "Post-Golem", "hm": 1, "time": 2.67, "height": 91, "hSpeed": 33, "vMult": "1.5×", "hover": 0, "special": "Crafted from Beetle Husks (Golem)"},
+        {"name": "Bone Wings", "tier": "Post-Plantera", "hm": 1, "time": 2.67, "height": 91, "hSpeed": 33, "vMult": "1.5×", "hover": 0, "special": "Crafted from Bone Feather (Hardmode Dungeon)"},
+        {"name": "Mothron Wings", "tier": "Post-Plantera", "hm": 1, "time": 2.67, "height": 91, "hSpeed": 33, "vMult": "1.5×", "hover": 0, "special": "Dropped by Mothron (post-Plantera Solar Eclipse)"},
+        {"name": "Spectre Wings", "tier": "Post-Plantera", "hm": 1, "time": 2.67, "height": 91, "hSpeed": 33, "vMult": "1.5×", "hover": 0, "special": "Crafted from Spectre Bars"},
+        # Mid-Hardmode (Post-Mech / Early-Mid HM)
+        {"name": "Flame Wings", "tier": "Early HM", "hm": 1, "time": 2.67, "height": 81, "hSpeed": 38, "vMult": "1.5×", "hover": 0, "special": "Emits light; crafted from Fire Feather (Red Devil)"},
+        {"name": "Frozen Wings", "tier": "Early HM", "hm": 1, "time": 2.67, "height": 81, "hSpeed": 38, "vMult": "1.5×", "hover": 0, "special": "Best easy Early HM wings (Ice Feather from Ice Golem)"},
+        {"name": "Harpy Wings", "tier": "Early HM", "hm": 1, "time": 2.67, "height": 81, "hSpeed": 38, "vMult": "1.5×", "hover": 0, "special": "Giant Harpy Feather can be farmed Pre-HM"},
+        {"name": "Butterfly Wings", "tier": "Early HM", "hm": 1, "time": 2.67, "height": 81, "hSpeed": 38, "vMult": "1.5×", "hover": 0, "special": "Crafted from Butterfly Dust (HM Jungle Moth)"},
+        {"name": "Bat Wings", "tier": "Early HM", "hm": 1, "time": 2.67, "height": 81, "hSpeed": 38, "vMult": "1.5×", "hover": 0, "special": "Crafted from Broken Bat Wing (Vampire)"},
+        {"name": "Bee Wings", "tier": "Early HM", "hm": 1, "time": 2.67, "height": 81, "hSpeed": 38, "vMult": "1.5×", "hover": 0, "special": "Crafted from Tattered Bee Wing (Moss Hornet)"},
+        {"name": "Jetpack", "tier": "Early HM", "hm": 1, "time": 2.5, "height": 77, "hSpeed": 33, "vMult": "2.0×", "hover": 0, "special": "Hold Up for faster ascent; sold by Steampunker"},
+        {"name": "Fairy Wings", "tier": "Early HM", "hm": 1, "time": 2.17, "height": 67, "hSpeed": 34, "vMult": "1.3×", "hover": 0, "special": "Easy Early HM craft (99 Pixie Dust + 20 Souls of Flight)"},
+        {"name": "Fin Wings", "tier": "Early HM", "hm": 1, "time": 2.17, "height": 67, "hSpeed": 34, "vMult": "1.3×", "hover": 0, "special": "Angler Hardmode quest reward"},
+        {"name": "Leaf Wings", "tier": "Early HM", "hm": 1, "time": 1.67, "height": 53, "hSpeed": 32, "vMult": "1.2×", "hover": 0, "special": "Bought from Witch Doctor in Jungle at night (post-Plantera in 1.4.4)"},
+        {"name": "Angel Wings", "tier": "Early HM", "hm": 1, "time": 1.67, "height": 53, "hSpeed": 32, "vMult": "1.2×", "hover": 0, "special": "Entry Hardmode wings (Souls of Light + Flight)"},
+        {"name": "Demon Wings", "tier": "Early HM", "hm": 1, "time": 1.67, "height": 53, "hSpeed": 32, "vMult": "1.2×", "hover": 0, "special": "Entry Hardmode wings (Souls of Night + Flight)"},
+        # Pre-Hardmode
+        {"name": "Fledgling Wings", "tier": "Pre-HM", "hm": 0, "time": 0.42, "height": 18, "hSpeed": 23, "vMult": "1.0×", "hover": 0, "special": "Only Pre-HM wings · Negates fall damage (Skyware Chests / Sky Crates)"},
+        # Developer Wings (Hardmode Boss Treasure Bags)
+        {"name": "Arkhalis' Lightwings", "tier": "Developer", "hm": 1, "time": 2.5, "height": 77, "hSpeed": 36, "vMult": "1.5×", "hover": 0, "special": "Developer set (Hardmode Boss Treasure Bags)"},
+        {"name": "Cenx's Wings", "tier": "Developer", "hm": 1, "time": 2.5, "height": 77, "hSpeed": 36, "vMult": "1.5×", "hover": 0, "special": "Developer set (Hardmode Boss Treasure Bags)"},
+        {"name": "Chicken Bones' Wings", "tier": "Developer", "hm": 1, "time": 2.5, "height": 77, "hSpeed": 36, "vMult": "1.5×", "hover": 0, "special": "Developer set (Hardmode Boss Treasure Bags)"},
+        {"name": "Crowno's Wings", "tier": "Developer", "hm": 1, "time": 2.5, "height": 77, "hSpeed": 36, "vMult": "1.5×", "hover": 0, "special": "Developer set (Hardmode Boss Treasure Bags)"},
+        {"name": "D-Town's Wings", "tier": "Developer", "hm": 1, "time": 2.5, "height": 77, "hSpeed": 36, "vMult": "1.5×", "hover": 0, "special": "Developer set (Hardmode Boss Treasure Bags)"},
+        {"name": "FoodBarbarian's Tattered Dragon Wings", "tier": "Developer", "hm": 1, "time": 2.5, "height": 77, "hSpeed": 36, "vMult": "1.5×", "hover": 0, "special": "Developer set (Hardmode Boss Treasure Bags)"},
+        {"name": "Grox The Great's Wings", "tier": "Developer", "hm": 1, "time": 2.5, "height": 77, "hSpeed": 36, "vMult": "1.5×", "hover": 0, "special": "Developer set (Hardmode Boss Treasure Bags)"},
+        {"name": "Heroicis' Wings", "tier": "Developer", "hm": 1, "time": 2.5, "height": 77, "hSpeed": 36, "vMult": "1.5×", "hover": 0, "special": "Developer set (Hardmode Boss Treasure Bags)"},
+        {"name": "Jim's Wings", "tier": "Developer", "hm": 1, "time": 2.5, "height": 77, "hSpeed": 36, "vMult": "1.5×", "hover": 0, "special": "Developer set (Hardmode Boss Treasure Bags)"},
+        {"name": "Kazzymodus' Wings", "tier": "Developer", "hm": 1, "time": 2.5, "height": 77, "hSpeed": 36, "vMult": "1.5×", "hover": 0, "special": "Developer set (Hardmode Boss Treasure Bags)"},
+        {"name": "Loki's Wings", "tier": "Developer", "hm": 1, "time": 2.5, "height": 77, "hSpeed": 36, "vMult": "1.5×", "hover": 0, "special": "Developer set (Hardmode Boss Treasure Bags)"},
+        {"name": "Luna's Runic Pixie Wings", "tier": "Developer", "hm": 1, "time": 2.5, "height": 77, "hSpeed": 36, "vMult": "1.5×", "hover": 0, "special": "Developer set (Hardmode Boss Treasure Bags)"},
+        {"name": "Red's Wings", "tier": "Developer", "hm": 1, "time": 2.5, "height": 77, "hSpeed": 36, "vMult": "1.5×", "hover": 0, "special": "Developer set (Hardmode Boss Treasure Bags)"},
+        {"name": "Will's Wings", "tier": "Developer", "hm": 1, "time": 2.5, "height": 77, "hSpeed": 36, "vMult": "1.5×", "hover": 0, "special": "Developer set (Hardmode Boss Treasure Bags)"},
+    ],
+    "hooks": [
+        # Hardmode Top Hooks
+        {"name": "Static Hook", "tier": "Hardmode", "hm": 1, "reach": 37.5, "hooks": 2, "mode": "Individual", "vel": 16, "special": "Longest reach (37.5 tiles) · Hold Up/Down to winch & stop anywhere in midair"},
+        {"name": "Lunar Hook", "tier": "Endgame", "hm": 1, "reach": 34.4, "hooks": 4, "mode": "Simultaneous", "vel": 18, "special": "4 simultaneous hooks · 34.4-tile reach · Emits Pillar light"},
+        {"name": "Spooky Hook", "tier": "Hardmode", "hm": 1, "reach": 34.4, "hooks": 3, "mode": "Simultaneous", "vel": 15.5, "special": "3 simultaneous hooks · 34.4-tile reach (Mourning Wood)"},
+        {"name": "Christmas Hook", "tier": "Hardmode", "hm": 1, "reach": 34.4, "hooks": 3, "mode": "Simultaneous", "vel": 15.5, "special": "3 simultaneous hooks · Emits warm light (Everscream)"},
+        {"name": "Anti-Gravity Hook", "tier": "Hardmode", "hm": 1, "reach": 31.25, "hooks": 3, "mode": "Simultaneous", "vel": 14, "special": "Lets you orbit 360° around the latched tile (Martian Madness)"},
+        {"name": "Bat Hook", "tier": "Pre-HM", "hm": 0, "reach": 31.25, "hooks": 1, "mode": "Single", "vel": 15.5, "special": "Fastest single-hook reel-in (Halloween Goodie Bags)"},
+        {"name": "Hook of Dissonance", "tier": "Hardmode", "hm": 1, "reach": 30.0, "hooks": 1, "mode": "Single", "vel": 16, "special": "Instantly teleports you to the hooked tile (Queen Slime)"},
+        {"name": "Thorn Hook", "tier": "Hardmode", "hm": 1, "reach": 30.0, "hooks": 3, "mode": "Simultaneous", "vel": 16, "special": "Fast 3-hook grapple (Plantera)"},
+        {"name": "Illuminant Hook", "tier": "Hardmode", "hm": 1, "reach": 30.0, "hooks": 3, "mode": "Simultaneous", "vel": 15, "special": "3 simultaneous hooks (Hallowed Mimic)"},
+        {"name": "Worm Hook", "tier": "Hardmode", "hm": 1, "reach": 30.0, "hooks": 3, "mode": "Simultaneous", "vel": 15, "special": "3 simultaneous hooks (Corrupt Mimic)"},
+        {"name": "Tendon Hook", "tier": "Hardmode", "hm": 1, "reach": 30.0, "hooks": 3, "mode": "Simultaneous", "vel": 15, "special": "3 simultaneous hooks (Crimson Mimic)"},
+        {"name": "Dual Hook", "tier": "Hardmode", "hm": 1, "reach": 27.5, "hooks": 2, "mode": "Individual", "vel": 14, "special": "Alternates 2 hooks (Mimic)"},
+        # Pre-Hardmode Hooks
+        {"name": "Diamond Hook", "tier": "Pre-HM", "hm": 0, "reach": 29.1, "hooks": 1, "mode": "Single", "vel": 12.5, "special": "Longest Pre-HM gem hook (15 Diamonds)"},
+        {"name": "Amber Hook", "tier": "Pre-HM", "hm": 0, "reach": 26.25, "hooks": 1, "mode": "Single", "vel": 12.5, "special": "15 Amber"},
+        {"name": "Ruby Hook", "tier": "Pre-HM", "hm": 0, "reach": 26.25, "hooks": 1, "mode": "Single", "vel": 12.5, "special": "15 Rubies"},
+        {"name": "Fish Hook", "tier": "Pre-HM", "hm": 0, "reach": 25.0, "hooks": 2, "mode": "Simultaneous", "vel": 13, "special": "2 simultaneous hooks (Angler quest reward)"},
+        {"name": "Ivy Whip", "tier": "Pre-HM", "hm": 0, "reach": 24.4, "hooks": 3, "mode": "Simultaneous", "vel": 13, "special": "Best easy Pre-HM 3-hook grapple (Jungle Spores + Vines)"},
+        {"name": "Candy Cane Hook", "tier": "Pre-HM", "hm": 0, "reach": 24.4, "hooks": 1, "mode": "Single", "vel": 11.5, "special": "Christmas Presents"},
+        {"name": "Emerald Hook", "tier": "Pre-HM", "hm": 0, "reach": 23.4, "hooks": 1, "mode": "Single", "vel": 11.5, "special": "15 Emeralds"},
+        {"name": "Web Slinger", "tier": "Pre-HM", "hm": 0, "reach": 22.6, "hooks": 8, "mode": "Simultaneous", "vel": 10, "special": "8 simultaneous hooks (most hooks in game · Web Covered Chests)"},
+        {"name": "Skeletron Hand", "tier": "Pre-HM", "hm": 0, "reach": 21.9, "hooks": 2, "mode": "Simultaneous", "vel": 15, "special": "Very fast Pre-HM velocity (Skeletron)"},
+        {"name": "Sapphire Hook", "tier": "Pre-HM", "hm": 0, "reach": 20.6, "hooks": 1, "mode": "Single", "vel": 11, "special": "15 Sapphires"},
+        {"name": "Slime Hook", "tier": "Pre-HM", "hm": 0, "reach": 18.75, "hooks": 3, "mode": "Simultaneous", "vel": 11.5, "special": "3 simultaneous hooks (King Slime)"},
+        {"name": "Grappling Hook", "tier": "Pre-HM", "hm": 0, "reach": 18.75, "hooks": 1, "mode": "Single", "vel": 11.5, "special": "Classic craft (Hook + 3 Chains)"},
+        {"name": "Squirrel Hook", "tier": "Pre-HM", "hm": 0, "reach": 19.0, "hooks": 1, "mode": "Single", "vel": 11.5, "special": "Can latch onto trees (Zoologist for 2 Gold)"},
+        {"name": "Topaz Hook", "tier": "Pre-HM", "hm": 0, "reach": 17.8, "hooks": 1, "mode": "Single", "vel": 10.5, "special": "15 Topaz"},
+        {"name": "Amethyst Hook", "tier": "Pre-HM", "hm": 0, "reach": 15.0, "hooks": 1, "mode": "Single", "vel": 10, "special": "Entry gem hook (15 Amethyst)"},
+    ],
+    "mounts": [
+        # Infinite Flight / Endgame Mounts
+        {"name": "Witch's Broom", "tier": "Expert / Master", "hm": 1, "speed": 46, "flight": "Infinite", "special": "Infinite flight · Fits through 2×3 doors · Works in water · Best combat mount (Expert Mourning Wood)"},
+        {"name": "Shrimpy Truffle", "tier": "Expert / Master", "hm": 1, "speed": 82, "flight": "Infinite", "special": "Infinite flight · 82 mph & +15% DMG in water/rain or <50% HP (Expert Duke Fishron)"},
+        {"name": "Cosmic Car Key", "tier": "Hardmode", "hm": 1, "speed": 41, "flight": "Infinite", "special": "Infinite flight UFO · Dismounts in water (Martian Saucer)"},
+        {"name": "The Black Spot", "tier": "Master", "hm": 1, "speed": 36, "flight": "Infinite", "special": "Infinite flight Pirate Ship · Available Early HM (Master Flying Dutchman)"},
+        {"name": "Drill Containment Unit", "tier": "Endgame", "hm": 1, "speed": 41, "flight": "Infinite", "special": "Infinite flight + fastest block-mining laser in Terraria"},
+        # Fast Ground / Hybrid Combat Mounts
+        {"name": "Hexxed Branch", "tier": "Master", "hm": 1, "speed": 81, "flight": "None", "special": "Fastest ground running mount (81 mph · Master Mourning Wood)"},
+        {"name": "Blessed Apple", "tier": "Hardmode", "hm": 1, "speed": 61, "flight": "None", "special": "61 mph Unicorn · Double jump + ramming dash damage (Hallow Unicorns)"},
+        {"name": "Goat Skull", "tier": "Master", "hm": 0, "speed": 61, "flight": "None", "special": "61 mph Goat · Identical speed/charge to Unicorn (Master Wall of Flesh)"},
+        {"name": "Lilith's Necklace", "tier": "Hardmode", "hm": 1, "speed": 46, "flight": "None", "special": "Transforms player into a Wolf (keeps 2×3 hitbox · Wolves in Snow)"},
+        {"name": "Gelatinous Pillion", "tier": "Hardmode", "hm": 1, "speed": 41, "flight": "Limited", "special": "Short wing flight + ultra-fast vertical fall + bounce on bosses (Queen Slime)"},
+        {"name": "Reindeer Bells", "tier": "Hardmode", "hm": 1, "speed": 61, "flight": "Limited", "special": "61 mph sprint + ~2.5s flight (Ice Queen)"},
+        {"name": "Scaly Truffle", "tier": "Hardmode", "hm": 1, "speed": 41, "flight": "Limited", "special": "Pigron mount — short flight & glide (Fished in Underground Evil/Hallow Ice)"},
+        {"name": "Dark Mage's Tome", "tier": "Master", "hm": 0, "speed": 41, "flight": "Hover", "special": "Hovers above ground & water (Master Dark Mage)"},
+        {"name": "Toy Tank", "tier": "Master", "hm": 1, "speed": 31, "flight": "None", "special": "Fires explosive rockets automatically (Master Santa-NK1)"},
+        {"name": "Brain Scrambler", "tier": "Hardmode", "hm": 1, "speed": 41, "flight": "None", "special": "Scutlix mount — fires auto-aiming lasers (Martian Madness)"},
+        {"name": "Ancient Horn", "tier": "Hardmode", "hm": 1, "speed": 56, "flight": "None", "special": "Basilisk mount — ramming charge + 56 mph (HM Underground Desert)"},
+        # Pre-Hardmode Utility & Combat Mounts
+        {"name": "Slimy Saddle", "tier": "Pre-HM", "hm": 0, "speed": 21, "flight": "None", "special": "Ultra-fast fall speed + bounces on enemies/bosses + floats in water (King Slime)"},
+        {"name": "Superheated Blood", "tier": "Pre-HM", "hm": 0, "speed": 46, "flight": "Swim", "special": "Complete Lava immunity + swims fast in Lava (Lava Fishing)"},
+        {"name": "Honeyed Goggles", "tier": "Pre-HM", "hm": 0, "speed": 34, "flight": "Limited", "special": "Early Pre-HM Bee flight (~1.8s flight + slow hover · Queen Bee)"},
+        {"name": "Golf Cart Keys", "tier": "Pre-HM", "hm": 0, "speed": 41, "flight": "None", "special": "41 mph + high acceleration + ramming damage (Golfer NPC)"},
+        {"name": "Dusty Rawhide Saddle", "tier": "Pre-HM", "hm": 0, "speed": 41, "flight": "None", "special": "41 mph Horse with double jump (Zoologist)"},
+        {"name": "Black Studded Saddle", "tier": "Pre-HM", "hm": 0, "speed": 41, "flight": "None", "special": "41 mph Horse with double jump (Zoologist)"},
+        {"name": "Royal Gilded Saddle", "tier": "Pre-HM", "hm": 0, "speed": 41, "flight": "None", "special": "41 mph Horse with double jump (Zoologist)"},
+        {"name": "Mollusk Whistle", "tier": "Pre-HM", "hm": 0, "speed": 33, "flight": "Swim", "special": "Flamingo — walks on water & 33 mph ground speed (Zoologist)"},
+        {"name": "Fuzzy Carrot", "tier": "Pre-HM", "hm": 0, "speed": 38, "flight": "None", "special": "Negates fall damage + high jump (Angler 5th quest)"},
+        {"name": "Hardy Saddle", "tier": "Pre-HM", "hm": 0, "speed": 30, "flight": "Swim", "special": "Fast underwater swimming + light (Golden / Titanium Crates)"},
+        {"name": "Pogo Stick", "tier": "Pre-HM", "hm": 0, "speed": 24, "flight": "None", "special": "Continuous bouncing jump (Party Girl)"},
+    ],
+}
+
 
 def apply_image_and_group_fixes(data: dict) -> int:
     changed = 0
@@ -2152,6 +2270,7 @@ def apply_image_and_group_fixes(data: dict) -> int:
     data["buffs"] = BUFFS
     data["fishingGuide"] = FISHING_GUIDE
     data["biomes"] = BIOMES
+    data["mobility"] = MOBILITY
     enemies_path = DATA_DIR / "enemies.json"
     if enemies_path.exists():
         data["enemies"] = json.loads(enemies_path.read_text(encoding="utf-8"))

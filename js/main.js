@@ -48,6 +48,7 @@
     selectBiome,
     selectEnemy,
     openModifiersPage,
+    openMobilityPage,
     updateNavUi,
     updateKbFocus,
     renderLanding,
@@ -109,7 +110,7 @@
     } else if (!opts.skipHash) {
       if (state.selected) {
         if (state.selected.kind === "ref") {
-          history.replaceState(null, "", "#ref=modifiers");
+          history.replaceState(null, "", `#ref=${state.selected.data.id || "modifiers"}`);
         } else {
           const pfx =
             state.selected.kind === "boss"
@@ -163,6 +164,17 @@
       const mq = h.match(/q=([^&]+)/);
       openModifiersPage({
         pool: mp ? safeDecode(mp[1]) : "all",
+        q: mq ? safeDecode(mq[1]) : "",
+        skipHash: true,
+        fromHistory,
+      });
+      return;
+    }
+    if (h.startsWith("#ref=mobility")) {
+      const mt = h.match(/tab=([^&]+)/);
+      const mq = h.match(/q=([^&]+)/);
+      openMobilityPage({
+        tab: mt ? safeDecode(mt[1]) : "wings",
         q: mq ? safeDecode(mq[1]) : "",
         skipHash: true,
         fromHistory,

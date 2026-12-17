@@ -20,6 +20,7 @@
     FISHING_GUIDE,
     BIOMES,
     ENEMIES,
+    MOBILITY,
     ARMOR_SETS,
     ANY_GROUPS,
     byName,
@@ -53,6 +54,7 @@
     enemyByLower,
     enemyDropsMap,
     resolveEnemyByName,
+    mobilityByItem,
     state,
     el,
     resolveItemByName,
@@ -347,12 +349,21 @@
   // Selection, history & navigation bar
   function selectEntry(kind, nameOrObj, opts = {}) {
     if (kind === "ref") {
-      openModifiersPage({
-        pool: (nameOrObj && nameOrObj.pool) || "all",
-        q: (nameOrObj && nameOrObj.q) || "",
-        skipHash: opts.skipHash,
-        fromHistory: opts.fromHistory,
-      });
+      if (nameOrObj && nameOrObj.id === "mobility") {
+        openMobilityPage({
+          tab: nameOrObj.tab || "wings",
+          q: nameOrObj.q || "",
+          skipHash: opts.skipHash,
+          fromHistory: opts.fromHistory,
+        });
+      } else {
+        openModifiersPage({
+          pool: (nameOrObj && nameOrObj.pool) || "all",
+          q: (nameOrObj && nameOrObj.q) || "",
+          skipHash: opts.skipHash,
+          fromHistory: opts.fromHistory,
+        });
+      }
       return;
     }
     let data = null;
@@ -513,6 +524,45 @@
     if (TD.updatePageTitle) TD.updatePageTitle();
   }
 
+  function openMobilityPage(opts = {}) {
+    const tab = ["wings", "hooks", "mounts"].includes(opts.tab) ? opts.tab : "wings";
+    const q = opts.q || "";
+    const data = { id: "mobility", name: "Wings, Hooks & Mounts", tab, q };
+    state.selected = { kind: "ref", data };
+
+    if (!opts.fromHistory) {
+      const cur = state.history[state.histIdx];
+      if (!cur || cur.kind !== "ref" || cur.data.id !== "mobility") {
+        state.history = state.history.slice(0, state.histIdx + 1);
+        state.history.push({ kind: "ref", data });
+        if (state.history.length > 40) state.history.shift();
+        state.histIdx = state.history.length - 1;
+      } else {
+        cur.data = data;
+      }
+    }
+
+    if (!opts.skipHash && state.view === "wiki") {
+      let nextHash = `#ref=mobility&tab=${encodeURIComponent(tab)}`;
+      if (q) nextHash += `&q=${encodeURIComponent(q)}`;
+      if (location.hash !== nextHash) {
+        if (TD.isMobileViewport() && !opts.fromHistory) {
+          history.pushState(null, "", nextHash);
+        } else {
+          history.replaceState(null, "", nextHash);
+        }
+      }
+    }
+
+    el.workspace.classList.add("mobile-detail");
+    el.wikiView.classList.add("mobile-detail-active");
+    if (TD.syncMobileSearchBar) TD.syncMobileSearchBar();
+    updateNavUi();
+    renderMobilityPage({ tab, q });
+    syncSelectedRowClass();
+    if (TD.updatePageTitle) TD.updatePageTitle();
+  }
+
   function syncSelectedRowClass() {
     const selKind = state.selected ? state.selected.kind : "";
     const selName = state.selected ? state.selected.data.name : "";
@@ -543,9 +593,13 @@
       return;
     }
     if (state.selected.kind === "ref") {
+      const refWikiUrl =
+        state.selected.data.id === "mobility"
+          ? "https://terraria.wiki.gg/wiki/Wings"
+          : "https://terraria.wiki.gg/wiki/Modifiers";
       el.detailActions.innerHTML = `
         <button type="button" class="t-btn nav-btn" id="copyLinkBtn" title="Copy direct link">Link</button>
-        <a class="t-btn nav-btn" href="https://terraria.wiki.gg/wiki/Modifiers" target="_blank" rel="noopener noreferrer">Wiki ↗</a>
+        <a class="t-btn nav-btn" href="${refWikiUrl}" target="_blank" rel="noopener noreferrer">Wiki ↗</a>
       `;
       return;
     }
@@ -646,6 +700,7 @@
           <button type="button" class="t-btn" id="landingGridBtn">Progression Grid (Stage × Class)</button>
           <button type="button" class="t-btn" id="landingGraphBtn">Crafting Graph (Zenith)</button>
           <button type="button" class="t-btn" id="landingModsBtn">⚒ Reforging Table</button>
+          <button type="button" class="t-btn" id="landingMobBtn">✦ Wings, Hooks &amp; Mounts</button>
         </div>
         <div class="section-head"><span class="section-title">Popular Jump Points</span></div>
         <div class="quick-grid" style="margin-bottom:18px;">${quickHtml}</div>
@@ -1785,6 +1840,243 @@
     el.detailBody.scrollTop = 0;
   }
 
+  // Wings, Hooks & Mounts Comparison Table
+  function renderMobilityPage(opts = {}) {
+    destroyEmbedGraph();
+    let activeTab = ["wings", "hooks", "mounts"].includes(opts.tab) ? opts.tab : "wings";
+    let filterText = opts.q || "";
+    let sortKey = activeTab === "wings" ? "height" : activeTab === "hooks" ? "reach" : "speed";
+    let sortDir = -1;
+
+    const wings = MOBILITY.wings || [];
+    const hooks = MOBILITY.hooks || [];
+    const mounts = MOBILITY.mounts || [];
+    const heroItem = byName.get("Celestial Starboard");
+
+    const topPicks = {
+      wings: [
+        { stage: "Pre-HM", item: "Fledgling Wings", stat: "0.42s · 18 tiles", note: "Only Pre-HM wings; negates all fall damage." },
+        { stage: "Early HM", item: "Frozen Wings", stat: "2.67s · 81 tiles · 38 mph", note: "Tied with Harpy/Flame/Butterfly/Bat/Bee Wings." },
+        { stage: "Post-Plantera / Golem", item: "Fishron Wings", stat: "3.0s · 143 tiles · 41 mph", note: "Empress Wings (3× ascent) & Betsy's Wings (51 mph hover) are top alternatives." },
+        { stage: "Endgame BiS", item: "Celestial Starboard", stat: "3.0s · 151 tiles · 56 mph Hover", note: "Best overall wings in Terraria (Expert Moon Lord)." },
+      ],
+      hooks: [
+        { stage: "Pre-HM", item: "Ivy Whip", stat: "24.4 tiles · 3 hooks", note: "Easy early craft; Web Slinger has 8 hooks." },
+        { stage: "Early HM", item: "Hook of Dissonance", stat: "30 tiles · Instant Teleport", note: "Best boss-dodging grapple (Queen Slime)." },
+        { stage: "Utility / Builder", item: "Static Hook", stat: "37.5 tiles · Longest Reach", note: "Winch Up/Down and freeze anywhere in midair." },
+        { stage: "Endgame BiS", item: "Lunar Hook", stat: "34.4 tiles · 4 hooks · Vel 18", note: "Fastest 4-hook grapple in the game." },
+      ],
+      mounts: [
+        { stage: "Pre-HM", item: "Slimy Saddle", stat: "Fast Fall + Boss Bounce", note: "Essential for rapid vertical dodging (King Slime)." },
+        { stage: "Early HM", item: "Gelatinous Pillion", stat: "41 mph · Short Flight + Bounce", note: "Upgraded Slimy Saddle with wing flight (Queen Slime)." },
+        { stage: "Infinite Flight BiS", item: "Witch's Broom", stat: "46 mph · Infinite Flight", note: "Fits through doors & works in water (Expert Mourning Wood)." },
+        { stage: "Speed / Water BiS", item: "Shrimpy Truffle", stat: "82 mph + 15% DMG in Water", note: "Fastest combat mount in rain/bubbles or <50% HP." },
+      ],
+    };
+
+    const heroHtml = `
+      <div class="hero">
+        <div class="hero-sprite">${heroItem ? spriteHtml(heroItem, heroItem.name, true) : '<span style="font-size:24px;color:var(--accent);">✦</span>'}</div>
+        <div class="hero-info">
+          <div class="hero-title-row">
+            <h1 class="hero-name" style="color:var(--accent);">Wings, Hooks &amp; Mounts Comparison</h1>
+            <span class="tag-badge">Mobility Reference</span>
+          </div>
+          <div class="hero-stats">
+            <div class="hero-stat"><span class="hero-stat-lbl">Wings</span><span class="hero-stat-val def">${wings.length}</span></div>
+            <div class="hero-stat"><span class="hero-stat-lbl">Hooks</span><span class="hero-stat-val tool">${hooks.length}</span></div>
+            <div class="hero-stat"><span class="hero-stat-lbl">Mounts</span><span class="hero-stat-val dmg">${mounts.length}</span></div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const renderBody = () => {
+      const picks = topPicks[activeTab] || [];
+      const picksHtml = `
+        <div class="section">
+          <div class="section-head"><span class="section-title">Top ${activeTab === "wings" ? "Wings" : activeTab === "hooks" ? "Grappling Hooks" : "Mounts"} by Progression</span></div>
+          <div class="mod-bis-grid">
+            ${picks
+              .map((p) => {
+                const it = byName.get(p.item);
+                return `
+                  <button type="button" class="mod-bis-card" data-open="${esc(p.item)}">
+                    <div class="mod-bis-head">
+                      <span class="mod-bis-cls" style="color:var(--accent);">${esc(p.stage)}</span>
+                    </div>
+                    <div class="mod-bis-best" style="display:flex;align-items:center;gap:8px;font-size:15px;">
+                      <span class="sprite-box" style="width:26px;height:26px;">${spriteHtml(it, p.item)}</span>
+                      <span class="${it ? rarityClass(it.r) : ""}">${esc(p.item)}</span>
+                    </div>
+                    <div class="mod-bis-sum">${esc(p.stat)}</div>
+                    <div class="mod-bis-note">${esc(p.note)}</div>
+                  </button>
+                `;
+              })
+              .join("")}
+          </div>
+        </div>
+      `;
+
+      const f = filterText.trim().toLowerCase();
+      const rawList = activeTab === "wings" ? wings : activeTab === "hooks" ? hooks : mounts;
+      const filtered = rawList.filter((x) => {
+        if (!f) return true;
+        return (
+          x.name.toLowerCase().includes(f) ||
+          (x.tier && x.tier.toLowerCase().includes(f)) ||
+          (x.special && x.special.toLowerCase().includes(f)) ||
+          (x.flight && x.flight.toLowerCase().includes(f)) ||
+          (x.mode && x.mode.toLowerCase().includes(f))
+        );
+      });
+
+      const sorted = [...filtered].sort((a, b) => {
+        if (sortKey === "name") return sortDir * a.name.localeCompare(b.name);
+        const av = Number(a[sortKey] ?? 0);
+        const bv = Number(b[sortKey] ?? 0);
+        if (av !== bv) return sortDir * (av - bv);
+        return a.name.localeCompare(b.name);
+      });
+
+      const thBtn = (key, label) => {
+        const act = sortKey === key;
+        const arrow = act ? (sortDir < 0 ? "↓" : "↑") : "↕";
+        return `<button type="button" class="th-sort ${act ? "active" : ""}" data-msort="${key}">${label}<span>${arrow}</span></button>`;
+      };
+
+      let theadHtml = "";
+      let rowsHtml = "";
+      if (activeTab === "wings") {
+        theadHtml = `<tr><th>${thBtn("name", "Wing")}</th><th>Tier</th><th>${thBtn("time", "Flight")}</th><th>${thBtn("height", "Height")}</th><th>${thBtn("hSpeed", "H-Speed")}</th><th>Hover / Special</th></tr>`;
+        rowsHtml = sorted.length
+          ? sorted
+              .map((w) => {
+                const it = byName.get(w.name);
+                return `<tr>
+                  <td><button type="button" class="tree-link ${it ? rarityClass(it.r) : ""}" data-open="${esc(w.name)}"><span class="sprite-box" style="width:26px;height:26px;">${spriteHtml(it, w.name)}</span><span>${esc(w.name)}</span></button></td>
+                  <td><span class="mod-pool-pill">${esc(w.tier)}</span></td>
+                  <td class="rate-cell">${w.time}s</td>
+                  <td class="mod-pos">${w.height} tiles</td>
+                  <td style="font-family:var(--mono);font-weight:700;">${w.hSpeed} mph</td>
+                  <td style="white-space:normal;color:var(--muted);font-size:12px;">${w.hover ? '<span class="mob-badge-inf" style="margin-right:5px;">Hover</span>' : ""}${esc(w.special)}</td>
+                </tr>`;
+              })
+              .join("")
+          : '<tr><td colspan="6" class="empty-note">No matching wings.</td></tr>';
+      } else if (activeTab === "hooks") {
+        theadHtml = `<tr><th>${thBtn("name", "Hook")}</th><th>Tier</th><th>${thBtn("reach", "Reach")}</th><th>${thBtn("hooks", "Hooks")}</th><th>${thBtn("vel", "Velocity")}</th><th>Mode &amp; Special</th></tr>`;
+        rowsHtml = sorted.length
+          ? sorted
+              .map((h) => {
+                const it = byName.get(h.name);
+                return `<tr>
+                  <td><button type="button" class="tree-link ${it ? rarityClass(it.r) : ""}" data-open="${esc(h.name)}"><span class="sprite-box" style="width:26px;height:26px;">${spriteHtml(it, h.name)}</span><span>${esc(h.name)}</span></button></td>
+                  <td><span class="mod-pool-pill">${esc(h.tier)}</span></td>
+                  <td class="mod-pos">${h.reach} tiles</td>
+                  <td class="rate-cell">${h.hooks}×</td>
+                  <td style="font-family:var(--mono);font-weight:700;">${h.vel}</td>
+                  <td style="white-space:normal;color:var(--muted);font-size:12px;"><span class="mod-pool-pill" style="margin-right:5px;">${esc(h.mode)}</span>${esc(h.special)}</td>
+                </tr>`;
+              })
+              .join("")
+          : '<tr><td colspan="6" class="empty-note">No matching hooks.</td></tr>';
+      } else {
+        theadHtml = `<tr><th>${thBtn("name", "Mount Item")}</th><th>Tier</th><th>${thBtn("speed", "Top Speed")}</th><th>Flight / Swim</th><th>Special &amp; Notes</th></tr>`;
+        rowsHtml = sorted.length
+          ? sorted
+              .map((m) => {
+                const it = byName.get(m.name);
+                const flightBadge =
+                  m.flight === "Infinite"
+                    ? '<span class="mob-badge-inf">Infinite Flight</span>'
+                    : m.flight === "None"
+                    ? '<span class="mod-zero">Ground</span>'
+                    : `<span class="mod-pool-pill">${esc(m.flight)}</span>`;
+                return `<tr>
+                  <td><button type="button" class="tree-link ${it ? rarityClass(it.r) : ""}" data-open="${esc(m.name)}"><span class="sprite-box" style="width:26px;height:26px;">${spriteHtml(it, m.name)}</span><span>${esc(m.name)}</span></button></td>
+                  <td><span class="mod-pool-pill">${esc(m.tier)}</span></td>
+                  <td class="mod-pos">${m.speed} mph</td>
+                  <td>${flightBadge}</td>
+                  <td style="white-space:normal;color:var(--muted);font-size:12px;">${esc(m.special)}</td>
+                </tr>`;
+              })
+              .join("")
+          : '<tr><td colspan="5" class="empty-note">No matching mounts.</td></tr>';
+      }
+
+      const tableHtml = `
+        <div class="section">
+          <div class="section-head">
+            <span class="section-title">Comparison Table (${sorted.length})</span>
+            <div class="used-controls">
+              <input type="search" id="mobFilterInput" class="used-filter" value="${esc(filterText)}" placeholder="Filter name, tier, hover...">
+            </div>
+          </div>
+          <div class="card">
+            <div class="mod-toolbar">
+              <div class="subtabs" id="mobTabs" role="tablist">
+                <button type="button" role="tab" aria-selected="${activeTab === "wings"}" class="subtab ${activeTab === "wings" ? "active" : ""}" data-mobtab="wings">Wings (${wings.length})</button>
+                <button type="button" role="tab" aria-selected="${activeTab === "hooks"}" class="subtab ${activeTab === "hooks" ? "active" : ""}" data-mobtab="hooks">Hooks (${hooks.length})</button>
+                <button type="button" role="tab" aria-selected="${activeTab === "mounts"}" class="subtab ${activeTab === "mounts" ? "active" : ""}" data-mobtab="mounts">Mounts (${mounts.length})</button>
+              </div>
+            </div>
+            <table class="data-table">
+              <thead>${theadHtml}</thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+
+      el.detailBody.innerHTML = heroHtml + picksHtml + tableHtml;
+
+      const tabsEl = document.getElementById("mobTabs");
+      if (tabsEl) {
+        tabsEl.addEventListener("click", (e) => {
+          const btn = e.target.closest("[data-mobtab]");
+          if (!btn) return;
+          activeTab = btn.dataset.mobtab;
+          sortKey = activeTab === "wings" ? "height" : activeTab === "hooks" ? "reach" : "speed";
+          sortDir = -1;
+          filterText = "";
+          history.replaceState(null, "", `#ref=mobility&tab=${encodeURIComponent(activeTab)}`);
+          renderBody();
+        });
+      }
+
+      const fInput = document.getElementById("mobFilterInput");
+      if (fInput) {
+        fInput.addEventListener("input", (e) => {
+          filterText = e.target.value;
+          const pos = e.target.selectionStart;
+          renderBody();
+          const nextInput = document.getElementById("mobFilterInput");
+          if (nextInput) {
+            nextInput.focus();
+            if (pos !== null) nextInput.setSelectionRange(pos, pos);
+          }
+        });
+      }
+
+      for (const btn of el.detailBody.querySelectorAll("[data-msort]")) {
+        btn.addEventListener("click", () => {
+          const k = btn.dataset.msort;
+          if (sortKey === k) sortDir *= -1;
+          else {
+            sortKey = k;
+            sortDir = k === "name" ? 1 : -1;
+          }
+          renderBody();
+        });
+      }
+    };
+
+    renderBody();
+    el.detailBody.scrollTop = 0;
+  }
+
   // Item detail view helpers
   function describeItemRole(item) {
     const tier = item.hm ? "Hardmode" : "Pre-HM";
@@ -2019,6 +2311,10 @@
     const bestModRow = bestMod
       ? `<div class="ov-row"><div class="ov-lbl">Best Reforge</div><div class="ov-val"><button type="button" class="ov-inline-chip reforge-chip" data-ref-modifiers="${esc(bestMod.pool)}"><span>⚒ ${esc(bestMod.best)}</span></button><span style="color:var(--muted);font-size:12px;">Alt: ${esc(bestMod.alt)}</span></div></div>`
       : "";
+    const mobInfo = mobilityByItem.get(item.name);
+    const mobRow = mobInfo
+      ? `<div class="ov-row"><div class="ov-lbl">Mobility Stats</div><div class="ov-val"><button type="button" class="ov-inline-chip" style="color:var(--accent);border-color:rgba(125,211,252,0.45);" data-ref-mobility="${esc(mobInfo.type)}"><span>✦ Compare all ${mobInfo.type === "wings" ? "Wings" : mobInfo.type === "hooks" ? "Hooks" : "Mounts"} →</span></button><span style="color:var(--muted);font-size:12px;">${esc(mobInfo.special)}</span></div></div>`
+      : "";
 
     return `
       <div class="section">
@@ -2029,6 +2325,7 @@
             <div class="ov-row"><div class="ov-lbl">What It Is</div><div class="ov-val">${esc(roleWithStat)}</div></div>
             <div class="ov-row"><div class="ov-lbl">Crafting Bench</div><div class="ov-val">${benchValHtml}</div></div>
             <div class="ov-row"><div class="ov-lbl">How to Get</div><div class="ov-val">${getParts.join("")}</div></div>
+            ${mobRow}
             ${bestModRow}
             ${useParts.length ? `<div class="ov-row"><div class="ov-lbl">Primary Use</div><div class="ov-val">${useParts.join("")}</div></div>` : ""}
           </div>
@@ -2087,6 +2384,22 @@
     }
     if (item.cat === "armor" && item.set && ARMOR_SETS[item.set]?.def) {
       add("Set Defense", ARMOR_SETS[item.set].def, "def");
+    }
+    const mob = mobilityByItem.get(item.name);
+    if (mob) {
+      if (mob.type === "wings") {
+        add("Flight Time", `${mob.time}s`, "tool");
+        add("Max Height", `${mob.height} tiles`, "def");
+        add("H-Speed", `${mob.hSpeed} mph`);
+        if (mob.hover) add("Hover", "Yes", "tool");
+      } else if (mob.type === "hooks") {
+        add("Reach", `${mob.reach} tiles`, "def");
+        add("Max Hooks", `${mob.hooks}× (${mob.mode})`, "tool");
+        add("Velocity", mob.vel);
+      } else if (mob.type === "mounts") {
+        add("Top Speed", `${mob.speed} mph`, "dmg");
+        add("Flight / Swim", mob.flight, "def");
+      }
     }
     return chips.length ? `<div class="hero-stats">${chips.join("")}</div>` : "";
   }
@@ -2584,8 +2897,11 @@
       if (e.target.closest("#landingGridBtn")) { TD.setView("grid"); return; }
       if (e.target.closest("#landingGraphBtn")) { TD.setView("graph", { itemName: "Zenith" }); return; }
       if (e.target.closest("#landingModsBtn")) { openModifiersPage({ pool: "all" }); return; }
+      if (e.target.closest("#landingMobBtn")) { openMobilityPage({ tab: "wings" }); return; }
       const refModBtn = e.target.closest("[data-ref-modifiers]");
       if (refModBtn) { openModifiersPage({ pool: refModBtn.dataset.refModifiers || "all" }); return; }
+      const refMobBtn = e.target.closest("[data-ref-mobility]");
+      if (refMobBtn) { openMobilityPage({ tab: refMobBtn.dataset.refMobility || "wings" }); return; }
       if (e.target.closest("#embedCollapseBtn") && activeEmbedGraph) {
         activeEmbedGraph.collapseAll();
         return;
@@ -2766,6 +3082,7 @@
     selectBiome,
     selectEnemy,
     openModifiersPage,
+    openMobilityPage,
     updateNavUi,
     updateKbFocus,
     renderLanding,
@@ -2773,6 +3090,7 @@
     renderNpcDetail,
     renderEventDetail,
     renderModifiersPage,
+    renderMobilityPage,
     renderBuffDetail,
     renderBiomeDetail,
     renderEnemyDetail,
