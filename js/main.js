@@ -9,10 +9,13 @@
     ITEMS,
     BOSSES,
     NPCS,
+    EVENTS,
     bossByName,
     bossByAlias,
     npcByName,
     npcByLower,
+    eventByName,
+    eventByLower,
     state,
     el,
     resolveItemByName,
@@ -34,6 +37,7 @@
     selectItem,
     selectBoss,
     selectNpc,
+    selectEvent,
     updateNavUi,
     updateKbFocus,
     renderLanding,
@@ -94,7 +98,14 @@
       }
     } else if (!opts.skipHash) {
       if (state.selected) {
-        const pfx = state.selected.kind === "boss" ? "#boss=" : state.selected.kind === "npc" ? "#npc=" : "#item=";
+        const pfx =
+          state.selected.kind === "boss"
+            ? "#boss="
+            : state.selected.kind === "npc"
+            ? "#npc="
+            : state.selected.kind === "event"
+            ? "#event="
+            : "#item=";
         history.replaceState(null, "", `${pfx}${encodeURIComponent(state.selected.data.name)}`);
       } else {
         history.replaceState(null, "", location.pathname + location.search);
@@ -140,6 +151,14 @@
       const name = safeDecode(mn[1]);
       if (npcByName.has(name) || npcByLower.has(name.toLowerCase())) {
         selectNpc(name, { skipHash: true, fromHistory });
+        return;
+      }
+    }
+    const me = h.match(/event=([^&]+)/);
+    if (me) {
+      const name = safeDecode(me[1]);
+      if (eventByName.has(name) || eventByLower.has(name.toLowerCase())) {
+        selectEvent(name, { skipHash: true, fromHistory });
         return;
       }
     }
@@ -212,6 +231,15 @@
       if (npcBtn) {
         setView("wiki", { skipHash: true });
         selectNpc(npcBtn.dataset.npc);
+        el.watchlistDrawer.classList.add("hidden");
+        el.watchlistBtn.setAttribute("aria-expanded", "false");
+        TD.syncDrawerBackdrop();
+        return;
+      }
+      const eventBtn = e.target.closest("[data-event]");
+      if (eventBtn) {
+        setView("wiki", { skipHash: true });
+        selectEvent(eventBtn.dataset.event);
         el.watchlistDrawer.classList.add("hidden");
         el.watchlistBtn.setAttribute("aria-expanded", "false");
         TD.syncDrawerBackdrop();

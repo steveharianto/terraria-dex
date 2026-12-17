@@ -10,6 +10,7 @@
     byName,
     usedIn,
     npcShopMap,
+    eventDropsMap,
     state,
     el,
     saveJson,
@@ -121,7 +122,7 @@
     if (spotState.idx >= entries.length) spotState.idx = 0;
 
     if (!entries.length) {
-      el.spotList.innerHTML = '<div class="empty-note">No matches. Try <code>@anvil</code>, <code>@"mythril anvil"</code>, <code>#melee</code>, <code>!plantera</code>, or <code>$goblin</code>.</div>';
+      el.spotList.innerHTML = '<div class="empty-note">No matches. Try <code>@anvil</code>, <code>@"mythril anvil"</code>, <code>#melee</code>, <code>!plantera</code>, <code>$goblin</code>, or <code>~eclipse</code>.</div>';
       return;
     }
 
@@ -169,6 +170,25 @@
                   ${shopCount ? `<span class="stat-chip npc-shop">${shopCount} sold</span>` : '<span class="stat-chip npc-shop">NPC</span>'}
                 </div>
                 <div class="spot-row-line">${esc(n.shortUnlock)}</div>
+              </span>
+            </button>
+          `;
+        }
+        if (entry.kind === "event") {
+          const ev = entry.data;
+          const lootCount = (eventDropsMap.get(ev.name) || []).length;
+          return `
+            <button type="button" role="option" aria-selected="${isAct}" class="spot-row${active}" data-sidx="${i}">
+              <span class="sprite-box">${spriteHtml(ev)}</span>
+              <span class="row-main">
+                <div class="spot-row-head">
+                  <span class="row-title" style="display:flex;align-items:center;gap:6px;">
+                    <span>${esc(ev.name)}</span>
+                    <span class="event-pill">${esc(ev.tier)}</span>
+                  </span>
+                  ${lootCount ? `<span class="stat-chip event-drops">${lootCount} drops</span>` : '<span class="stat-chip event-drops">EVENT</span>'}
+                </div>
+                <div class="spot-row-line">${esc(ev.shortTrigger)}</div>
               </span>
             </button>
           `;
@@ -255,6 +275,43 @@
       return;
     }
 
+    if (entry.kind === "event") {
+      const ev = entry.data;
+      const loot = eventDropsMap.get(ev.name) || [];
+      el.spotPreview.innerHTML = `
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="hero-sprite event-sprite" style="width:48px;height:48px;">${spriteHtml(ev, ev.name, true)}</div>
+          <div>
+            <div style="font-size:16px;font-weight:800;color:var(--event);text-shadow:var(--outline);">${esc(ev.name)}</div>
+            <div style="font-size:12px;color:var(--muted);">${esc(ev.time)} · ${esc(ev.prereq)}</div>
+          </div>
+        </div>
+        <div style="font-size:13px;">${esc(ev.shortTrigger)}</div>
+        ${
+          ev.summonItems?.length
+            ? `<div>
+                <div class="cond-lbl" style="margin-bottom:4px;">Summon Items</div>
+                <div style="display:flex;flex-wrap:wrap;gap:5px;">${ev.summonItems
+                  .map((sn) => `<button type="button" class="spot-drill-chip" data-sdrill="${esc(sn)}">${esc(sn)}</button>`)
+                  .join("")}</div>
+              </div>`
+            : ""
+        }
+        ${
+          loot.length
+            ? `<div>
+                <div class="cond-lbl" style="margin-bottom:4px;">Notable Loot (${loot.length} total)</div>
+                <div style="display:flex;flex-wrap:wrap;gap:4px;">
+                  ${loot.slice(0, 6).map((d) => `<button type="button" class="spot-drill-chip" data-sdrill="${esc(d.item.name)}">${esc(d.item.name)}</button>`).join("")}
+                </div>
+              </div>`
+            : ""
+        }
+        <button type="button" class="t-btn active" data-sopen="1" style="justify-content:center;">Open Full Event Page (Enter)</button>
+      `;
+      return;
+    }
+
     const it = entry.data;
     const std = standardRecipes(it);
     const uses = usedIn.get(it.name) || [];
@@ -335,7 +392,7 @@
       const chip = e.target.closest("[data-op]");
       if (!chip) return;
       const op = chip.dataset.op;
-      el.spotInput.value = op === "!" || op === "$" ? op : `${op} `;
+      el.spotInput.value = op === "!" || op === "$" || op === "~" ? op : `${op} `;
       spotState.idx = 0;
       renderSpotlight();
       el.spotInput.focus();

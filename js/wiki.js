@@ -13,6 +13,7 @@
     ITEMS,
     BOSSES,
     NPCS,
+    EVENTS,
     ARMOR_SETS,
     ANY_GROUPS,
     byName,
@@ -26,6 +27,12 @@
     npcByLower,
     npcShopMap,
     npcDropsMap,
+    eventByName,
+    eventByLower,
+    summonToEvents,
+    bossToEvent,
+    eventDropsMap,
+    findEventForEnv,
     state,
     el,
     resolveItemByName,
@@ -105,7 +112,14 @@
 
     const { parsed, results } = queryItemsAndBosses(qRaw, { cat: state.cat, src: state.src, prog: state.prog });
 
-    if (parsed.bossOnly || state.cat === "bosses" || parsed.npcOnly || state.cat === "npcs") {
+    if (
+      parsed.bossOnly ||
+      state.cat === "bosses" ||
+      parsed.npcOnly ||
+      state.cat === "npcs" ||
+      parsed.eventOnly ||
+      state.cat === "events"
+    ) {
       results.sort((a, b) => {
         if (state.sort === "name") return a.data.name.localeCompare(b.data.name);
         if (parsed.text && b.score !== a.score) return b.score - a.score;
@@ -150,10 +164,13 @@
     const total = state.filtered.length;
     const isBoss = state.cat === "bosses" || state.query.trim().startsWith("!");
     const isNpc = state.cat === "npcs" || state.query.trim().startsWith("$");
+    const isEvent = state.cat === "events" || state.query.trim().startsWith("~");
     const unit = isBoss
       ? (total === 1 ? "boss" : "bosses")
       : isNpc
       ? (total === 1 ? "NPC" : "NPCs")
+      : isEvent
+      ? (total === 1 ? "event" : "events")
       : (total === 1 ? "item" : "items");
     el.resultCount.textContent = `${total.toLocaleString()} ${unit}`;
 
@@ -218,6 +235,20 @@
           </span>
           ${shopCount ? `<span class="stat-chip npc-shop">${shopCount} sold</span>` : '<span class="stat-chip npc-shop">NPC</span>'}
         `;
+      } else if (entry.kind === "event") {
+        const ev = entry.data;
+        const lootCount = (eventDropsMap.get(ev.name) || []).length;
+        btn.innerHTML = `
+          <span class="sprite-box">${spriteHtml(ev, null, false, true)}</span>
+          <span class="row-main">
+            <div class="row-title" style="display:flex;align-items:center;gap:6px;">
+              <span>${esc(ev.name)}</span>
+              <span class="event-pill">${esc(ev.tier)}</span>
+            </div>
+            <div class="row-sub-text">${esc(ev.shortTrigger)}</div>
+          </span>
+          ${lootCount ? `<span class="stat-chip event-drops">${lootCount} drops</span>` : '<span class="stat-chip event-drops">EVENT</span>'}
+        `;
       } else {
         const item = entry.data;
         const hint = getQuickHint(item.name);
@@ -248,6 +279,10 @@
       data = typeof nameOrObj === "string"
         ? (npcByName.get(nameOrObj) || npcByLower.get(nameOrObj.toLowerCase()))
         : nameOrObj;
+    } else if (kind === "event") {
+      data = typeof nameOrObj === "string"
+        ? (eventByName.get(nameOrObj) || eventByLower.get(nameOrObj.toLowerCase()))
+        : nameOrObj;
     } else {
       data = typeof nameOrObj === "string" ? resolveItemByName(nameOrObj) : nameOrObj;
       if (!data && typeof nameOrObj === "string" && ANY_GROUPS[nameOrObj]) {
@@ -274,7 +309,14 @@
     }
 
     if (!opts.skipHash && state.view === "wiki") {
-      const prefix = kind === "boss" ? "#boss=" : kind === "npc" ? "#npc=" : "#item=";
+      const prefix =
+        kind === "boss"
+          ? "#boss="
+          : kind === "npc"
+          ? "#npc="
+          : kind === "event"
+          ? "#event="
+          : "#item=";
       const nextHash = `${prefix}${encodeURIComponent(data.name)}`;
       if (location.hash !== nextHash) {
         if (TD.isMobileViewport() && !opts.fromHistory) {
@@ -291,6 +333,7 @@
     updateNavUi();
     if (kind === "boss") renderBossDetail(data);
     else if (kind === "npc") renderNpcDetail(data);
+    else if (kind === "event") renderEventDetail(data);
     else renderDetail();
     syncSelectedRowClass();
     if (TD.updatePageTitle) TD.updatePageTitle();
@@ -306,6 +349,10 @@
 
   function selectNpc(nameOrNpc, opts = {}) {
     selectEntry("npc", nameOrNpc, opts);
+  }
+
+  function selectEvent(nameOrEvent, opts = {}) {
+    selectEntry("event", nameOrEvent, opts);
   }
 
   function syncSelectedRowClass() {
@@ -344,9 +391,11 @@
         ? `boss:${name}`
         : state.selected.kind === "npc"
         ? `npc:${name}`
+        : state.selected.kind === "event"
+        ? `event:${name}`
         : name;
     const pinned = state.watchlist.includes(pinKey);
-    if (state.selected.kind === "boss" || state.selected.kind === "npc") {
+    if (state.selected.kind === "boss" || state.selected.kind === "npc" || state.selected.kind === "event") {
       el.detailActions.innerHTML = `
         <button type="button" class="t-btn nav-btn ${pinned ? "active" : ""}" id="pinItemBtn">${pinned ? "★ Pinned" : "☆ Pin"}</button>
         <button type="button" class="t-btn nav-btn" id="copyLinkBtn" title="Copy direct link">Link</button>
@@ -423,7 +472,8 @@
         <div class="quick-grid" style="margin-bottom:18px;">${quickHtml}</div>
         <div class="section-head">
           <span class="section-title">Key Bosses (How to Spawn &amp; Drops)</span>
-          <div style="display:flex;align-items:center;gap:12px;">
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+            <button type="button" class="text-btn" id="viewAllEventsBtn">View all ${EVENTS.length} events →</button>
             <button type="button" class="text-btn" id="viewAllNpcsBtn">View all ${NPCS.length} NPCs →</button>
             <button type="button" class="text-btn" id="viewAllBossesBtn">View all ${BOSSES.length} bosses →</button>
           </div>
@@ -471,12 +521,17 @@
       })
       .join("");
 
+    const parentEvent = bossToEvent.get(boss.name);
+    const biomeValHtml = parentEvent
+      ? `<button type="button" class="src-name-btn" style="color:var(--event);" data-event="${esc(parentEvent.name)}">${esc(boss.biome)} →</button>`
+      : esc(boss.biome);
+
     const spawnHtml = `
       <div class="section">
         <div class="section-head"><span class="section-title">How to Spawn / Summon / Find</span></div>
         <div class="card">
           <div class="cond-grid">
-            <div class="cond-box"><div class="cond-lbl">Biome / Location</div><div class="cond-val">${esc(boss.biome)}</div></div>
+            <div class="cond-box"><div class="cond-lbl">Biome / Location</div><div class="cond-val">${biomeValHtml}</div></div>
             <div class="cond-box"><div class="cond-lbl">Time</div><div class="cond-val">${esc(boss.time)}</div></div>
             <div class="cond-box"><div class="cond-lbl">Prerequisite</div><div class="cond-val">${esc(boss.prereq)}</div></div>
           </div>
@@ -686,6 +741,152 @@
     }
   }
 
+  // Event & Invasion detail view
+  function renderEventDetail(ev) {
+    destroyEmbedGraph();
+    const loot = eventDropsMap.get(ev.name) || [];
+    const bosses = (ev.bosses || []).map((bn) => bossByName.get(bn)).filter(Boolean);
+
+    const statChips = [];
+    if (loot.length) {
+      statChips.push(`<div class="hero-stat"><span class="hero-stat-lbl">Loot Pool</span><span class="hero-stat-val def">${loot.length} items</span></div>`);
+    }
+    if (bosses.length) {
+      statChips.push(`<div class="hero-stat"><span class="hero-stat-lbl">Event Bosses</span><span class="hero-stat-val hp">${bosses.length}</span></div>`);
+    }
+
+    const heroHtml = `
+      <div class="hero">
+        <div class="hero-sprite event-sprite">${spriteHtml(ev, ev.name, true)}</div>
+        <div class="hero-info">
+          <div class="hero-title-row">
+            <h1 class="hero-name" style="color:var(--event);">${esc(ev.name)}</h1>
+            <span class="tag-badge event">${esc(ev.tier)} Event</span>
+            ${ev.hm ? '<span class="tag-badge hm">Hardmode</span>' : '<span class="tag-badge">Pre-HM</span>'}
+          </div>
+          ${statChips.length ? `<div class="hero-stats">${statChips.join("")}</div>` : ""}
+        </div>
+      </div>
+    `;
+
+    const summonRows = (ev.summonItems || [])
+      .map((sName) => {
+        const it = resolveItemByName(sName);
+        const hint = getQuickHint(sName);
+        return `
+          <button type="button" class="ing-row" data-open="${esc(it ? it.name : sName)}">
+            <span class="ing-left">
+              <span class="sprite-box">${spriteHtml(it, sName)}</span>
+              <span class="ing-name ${it ? rarityClass(it.r) : ""}">${esc(sName)}</span>
+            </span>
+            ${hint ? `<span class="ing-hint">${esc(hint)}</span>` : ""}
+          </button>
+        `;
+      })
+      .join("");
+
+    const triggerHtml = `
+      <div class="section">
+        <div class="section-head"><span class="section-title">How to Trigger / Summon</span></div>
+        <div class="card">
+          <div class="cond-grid">
+            <div class="cond-box"><div class="cond-lbl">Time / Window</div><div class="cond-val">${esc(ev.time)}</div></div>
+            <div class="cond-box"><div class="cond-lbl">Prerequisite</div><div class="cond-val">${esc(ev.prereq)}</div></div>
+            <div class="cond-box"><div class="cond-lbl">Duration / Goal</div><div class="cond-val">${esc(ev.duration)}</div></div>
+          </div>
+          ${summonRows ? `<div style="margin-bottom:10px;"><div class="cond-lbl" style="margin-bottom:6px;">Summon / Trigger Items</div><div class="ing-list">${summonRows}</div></div>` : ""}
+          <ul class="spawn-list">${(ev.triggers || []).map((t) => `<li>${highlightNumbersHtml(t)}</li>`).join("")}</ul>
+          ${
+            ev.waves?.length
+              ? `<div style="margin-top:12px;"><div class="cond-lbl" style="margin-bottom:5px;">Waves &amp; Progression Scaling</div><div class="fx-list">${ev.waves.map((w) => `<div class="fx-row">${highlightNumbersHtml(w)}</div>`).join("")}</div></div>`
+              : ""
+          }
+        </div>
+      </div>
+    `;
+
+    const bossesHtml = bosses.length
+      ? `
+        <div class="section">
+          <div class="section-head"><span class="section-title">Event Bosses &amp; Mini-Bosses (${bosses.length})</span></div>
+          <div class="card">
+            <div class="ing-list">
+              ${bosses
+                .map(
+                  (b) => `
+                <button type="button" class="ing-row" data-boss="${esc(b.name)}">
+                  <span class="ing-left">
+                    <span class="sprite-box">${spriteHtml(b)}</span>
+                    <span class="ing-name" style="color:var(--boss);">${esc(b.name)}</span>
+                    <span class="boss-pill">BOSS</span>
+                  </span>
+                  <span class="ing-hint">${b.hp ? `${esc(b.hp.split(" / ")[0])} HP` : esc(b.tier)}</span>
+                </button>
+              `
+                )
+                .join("")}
+            </div>
+          </div>
+        </div>
+      `
+      : "";
+
+    const renderLootRows = (list, filterText) => {
+      const f = filterText.trim().toLowerCase();
+      const shown = f
+        ? list.filter(
+            (d) =>
+              d.item.name.toLowerCase().includes(f) ||
+              (d.src && d.src.toLowerCase().includes(f)) ||
+              (d.note && d.note.toLowerCase().includes(f))
+          )
+        : list;
+      if (!shown.length) return '<tr><td colspan="5" class="empty-note">No matching event drops.</td></tr>';
+      return shown
+        .map((d) => {
+          const bMatch = d.src ? bossByAlias.get(d.src.toLowerCase()) : null;
+          const srcCell = bMatch
+            ? `<button type="button" class="src-name-btn" data-boss="${esc(bMatch.name)}">${esc(d.src)}</button> <span class="boss-pill">BOSS</span>`
+            : esc(d.src || ev.name);
+          return `<tr>
+            <td><button type="button" class="tree-link ${rarityClass(d.item.r)}" data-open="${esc(d.item.name)}"><span class="sprite-box">${spriteHtml(d.item)}</span><span>${esc(d.item.name)}</span></button>${d.note ? `<span class="note-inline">${esc(d.note)}</span>` : ""}</td>
+            <td>${srcCell}</td>
+            <td>${primaryStatChip(d.item) || "—"}</td>
+            <td class="rate-cell">${esc(d.rate || "—")}</td>
+            <td>${esc(d.qty || "1")}</td>
+          </tr>`;
+        })
+        .join("");
+    };
+
+    const lootHtml = `
+      <div class="section">
+        <div class="section-head">
+          <span class="section-title">Event Loot Pool (${loot.length})</span>
+          ${loot.length > 12 ? '<div class="used-controls"><input type="search" id="eventLootFilterInput" class="used-filter" placeholder="Filter loot or enemy..."></div>' : ""}
+        </div>
+        <div class="card">
+          ${
+            loot.length
+              ? `<table class="data-table"><thead><tr><th>Item</th><th>Dropped By</th><th>Stat</th><th>Rate</th><th>Qty</th></tr></thead><tbody id="eventLootBody">${renderLootRows(loot, "")}</tbody></table>`
+              : '<div class="empty-note">No exclusive enemy drops — see event mechanics above.</div>'
+          }
+        </div>
+      </div>
+    `;
+
+    el.detailBody.innerHTML = heroHtml + triggerHtml + bossesHtml + lootHtml;
+    el.detailBody.scrollTop = 0;
+
+    const lootFilterInput = document.getElementById("eventLootFilterInput");
+    if (lootFilterInput) {
+      lootFilterInput.addEventListener("input", (e) => {
+        const tbody = document.getElementById("eventLootBody");
+        if (tbody) tbody.innerHTML = renderLootRows(loot, e.target.value);
+      });
+    }
+  }
+
   // Item detail view helpers
   function describeItemRole(item) {
     const tier = item.hm ? "Hardmode" : "Pre-HM";
@@ -717,7 +918,7 @@
       return count ? `${tier} crafting station (${count.toLocaleString()} recipe${count === 1 ? "" : "s"})` : `${tier} crafting station`;
     }
     if (item.cat === "summons") {
-      if (summonToBosses.has(name)) return `${tier} boss / event summon`;
+      if (summonToBosses.has(name) || summonToEvents.has(name)) return `${tier} boss / event summon`;
       if (/cart/i.test(name)) return `${tier} minecart`;
       return `${tier} pet / mount / event summon`;
     }
@@ -897,6 +1098,9 @@
     }
     for (const b of summonToBosses.get(item.name) || []) {
       useParts.push(`<button type="button" class="ov-inline-chip" data-boss="${esc(b.name)}"><span>Summons ${esc(b.name)}</span><span class="boss-pill">BOSS</span></button>`);
+    }
+    for (const ev of summonToEvents.get(item.name) || []) {
+      useParts.push(`<button type="button" class="ov-inline-chip" data-event="${esc(ev.name)}"><span>Triggers ${esc(ev.name)}</span><span class="event-pill">EVENT</span></button>`);
     }
     if (item.set && ARMOR_SETS[item.set]) {
       const sDef = ARMOR_SETS[item.set].def;
@@ -1096,6 +1300,20 @@
         </button>
       `);
     }
+    for (const ev of summonToEvents.get(item.name) || []) {
+      blocks.push(`
+        <button type="button" class="summon-callout event-callout" data-event="${esc(ev.name)}">
+          <span class="summon-callout-left">
+            <span class="sprite-box">${spriteHtml(ev)}</span>
+            <span class="row-main">
+              <div class="row-title" style="display:flex;align-items:center;gap:6px;"><span>Triggers ${esc(ev.name)}</span><span class="event-pill">EVENT</span></div>
+              <div class="row-sub-text">${esc(ev.shortTrigger)}</div>
+            </span>
+          </span>
+          <span class="t-btn nav-btn">Event Guide →</span>
+        </button>
+      `);
+    }
 
     const recipeIsFirst = blocks.length === 0;
     const recHtml = renderRecipesBlock(item, recipeIsFirst ? "How to Get — Recipe" : "Recipe");
@@ -1137,7 +1355,11 @@
                   const subLines = [];
                   if (bMatch) subLines.push(bMatch.shortSpawn);
                   if (d.note) subLines.push(d.note);
-                  return `<tr><td>${nameCell}${subLines.length ? `<span class="note-inline">${esc(subLines.join(" · "))}</span>` : ""}</td><td>${esc(d.env || "—")}</td><td class="rate-cell">${esc(d.rate || "—")}</td><td>${esc(d.qty || "1")}</td></tr>`;
+                  const evMatch = d.env ? findEventForEnv(d.env) : null;
+                  const envCell = evMatch
+                    ? `<button type="button" class="src-name-btn" style="color:var(--event);" data-event="${esc(evMatch.name)}">${esc(d.env)}</button>`
+                    : esc(d.env || "—");
+                  return `<tr><td>${nameCell}${subLines.length ? `<span class="note-inline">${esc(subLines.join(" · "))}</span>` : ""}</td><td>${envCell}</td><td class="rate-cell">${esc(d.rate || "—")}</td><td>${esc(d.qty || "1")}</td></tr>`;
                 })
                 .join("")}
             </tbody>
@@ -1438,6 +1660,12 @@
       const gotoGraph = e.target.closest("[data-goto-graph]");
       if (gotoGraph) { TD.setView("graph", { itemName: gotoGraph.dataset.gotoGraph }); return; }
 
+      if (e.target.closest("#viewAllEventsBtn")) {
+        state.cat = "events";
+        initFilterPills();
+        applyFilters();
+        return;
+      }
       if (e.target.closest("#viewAllNpcsBtn")) {
         state.cat = "npcs";
         initFilterPills();
@@ -1462,6 +1690,8 @@
       if (bossBtn) { selectBoss(bossBtn.dataset.boss); return; }
       const npcBtn = e.target.closest("[data-npc]");
       if (npcBtn) { selectNpc(npcBtn.dataset.npc); return; }
+      const eventBtn = e.target.closest("[data-event]");
+      if (eventBtn) { selectEvent(eventBtn.dataset.event); return; }
       const openBtn = e.target.closest("[data-open]");
       if (openBtn) { selectItem(openBtn.dataset.open); return; }
       const searchBtn = e.target.closest("[data-search]");
@@ -1520,6 +1750,8 @@
           ? `boss:${state.selected.data.name}`
           : state.selected.kind === "npc"
           ? `npc:${state.selected.data.name}`
+          : state.selected.kind === "event"
+          ? `event:${state.selected.data.name}`
           : state.selected.data.name;
       const idx = state.watchlist.indexOf(pinKey);
       if (idx >= 0) state.watchlist.splice(idx, 1);
@@ -1547,7 +1779,12 @@
       el.workspace.classList.remove("mobile-detail");
       el.wikiView.classList.remove("mobile-detail-active");
       if (TD.syncMobileSearchBar) TD.syncMobileSearchBar();
-      if (location.hash.startsWith("#item=") || location.hash.startsWith("#boss=") || location.hash.startsWith("#npc=")) {
+      if (
+        location.hash.startsWith("#item=") ||
+        location.hash.startsWith("#boss=") ||
+        location.hash.startsWith("#npc=") ||
+        location.hash.startsWith("#event=")
+      ) {
         history.replaceState(null, "", location.pathname + location.search);
       }
     });
@@ -1571,11 +1808,13 @@
     selectItem,
     selectBoss,
     selectNpc,
+    selectEvent,
     updateNavUi,
     updateKbFocus,
     renderLanding,
     renderBossDetail,
     renderNpcDetail,
+    renderEventDetail,
     renderDetail,
     initFilterPills,
     initWiki,

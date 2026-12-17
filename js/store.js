@@ -16,6 +16,7 @@
     ["all", "All"],
     ["bosses", "Bosses"],
     ["npcs", "NPCs"],
+    ["events", "Events"],
     ["weapons", "Weapons"],
     ["armor", "Armor"],
     ["accessories", "Accessories"],
@@ -101,6 +102,7 @@
   const ITEMS = DATA.items;
   const BOSSES = DATA.bosses || [];
   const NPCS = DATA.npcs || [];
+  const EVENTS = DATA.events || [];
   const ARMOR_SETS = DATA.armorSets || {};
   const ANY_GROUPS = DATA.anyGroups || {};
 
@@ -124,6 +126,13 @@
   const npcShopMap = new Map();
   const npcDropsMap = new Map();
   const npcSearchMeta = new Map();
+
+  const eventByName = new Map();
+  const eventByLower = new Map();
+  const summonToEvents = new Map();
+  const bossToEvent = new Map();
+  const eventDropsMap = new Map();
+  const eventSearchMeta = new Map();
 
   function resolveItemByName(name) {
     if (!name) return null;
@@ -233,6 +242,57 @@
     });
   }
 
+  const eventDropSeen = new Map();
+  function addEventDrop(eventName, entry) {
+    let seen = eventDropSeen.get(eventName);
+    if (!seen) {
+      seen = new Set();
+      eventDropSeen.set(eventName, seen);
+    }
+    if (seen.has(entry.item.id)) return;
+    seen.add(entry.item.id);
+    eventDropsMap.get(eventName).push(entry);
+  }
+
+  for (const ev of EVENTS) {
+    eventByName.set(ev.name, ev);
+    eventByLower.set(ev.name.toLowerCase(), ev);
+    eventDropsMap.set(ev.name, []);
+    for (const sItem of ev.summonItems || []) {
+      const list = summonToEvents.get(sItem) || [];
+      if (!list.includes(ev)) list.push(ev);
+      summonToEvents.set(sItem, list);
+    }
+    for (const bName of ev.bosses || []) {
+      if (!bossToEvent.has(bName)) bossToEvent.set(bName, ev);
+    }
+    const extra = [
+      ev.tier,
+      ev.time,
+      ev.prereq,
+      ev.shortTrigger,
+      ...(ev.summonItems || []),
+      ...(ev.bosses || []),
+      ...(ev.triggers || []),
+      ...(ev.waves || []),
+    ];
+    eventSearchMeta.set(ev.name, {
+      nameLower: ev.name.toLowerCase(),
+      extraLower: extra.join(" ").toLowerCase(),
+    });
+  }
+
+  function findEventForEnv(envStr) {
+    if (!envStr) return null;
+    const low = envStr.toLowerCase();
+    for (const ev of EVENTS) {
+      for (const kw of ev.envKeywords || []) {
+        if (low.includes(kw)) return ev;
+      }
+    }
+    return null;
+  }
+
   // Pass 2: Single pass over ITEMS for name/id, search meta, boss drops, bag loot & usedIn
   const usedInSeen = new Map();
   function addUsedIn(targetKey, entry) {
@@ -304,6 +364,16 @@
             note: d.note || "",
           });
         }
+        const evMatch = findEventForEnv(d.env);
+        if (evMatch) {
+          addEventDrop(evMatch.name, {
+            item,
+            src: d.src,
+            rate: d.rate || "—",
+            qty: d.qty || "1",
+            note: d.note || "",
+          });
+        }
       }
     }
 
@@ -363,6 +433,36 @@
   }
   for (const list of npcDropsMap.values()) {
     list.sort((a, b) => (raritySortRank(b.item.r) - raritySortRank(a.item.r)) || a.item.name.localeCompare(b.item.name));
+  }
+
+  // Merge extra event rewards & linked event boss drops into eventDropsMap
+  for (const ev of EVENTS) {
+    for (const bName of ev.bosses || []) {
+      for (const bd of bossDropsMap.get(bName) || []) {
+        addEventDrop(ev.name, {
+          item: bd.item,
+          src: bName,
+          rate: bd.rate || "—",
+          qty: bd.qty || "1",
+          note: bd.note || "",
+        });
+      }
+    }
+    for (const itemName of ev.extraLootItems || []) {
+      const it = byName.get(itemName);
+      if (it) {
+        addEventDrop(ev.name, {
+          item: it,
+          src: it.drops?.[0]?.src || ev.name,
+          rate: it.drops?.[0]?.rate || "Event",
+          qty: it.drops?.[0]?.qty || "1",
+          note: "",
+        });
+      }
+    }
+    eventDropsMap.get(ev.name).sort(
+      (a, b) => (raritySortRank(b.item.r) - raritySortRank(a.item.r)) || a.item.name.localeCompare(b.item.name)
+    );
   }
   for (const list of usedIn.values()) {
     list.sort((a, b) => (raritySortRank(b.item.r) - raritySortRank(a.item.r)) || a.item.name.localeCompare(b.item.name));
@@ -440,6 +540,8 @@
                 ? bossByName.has(n.slice(5))
                 : n.startsWith("npc:")
                 ? npcByName.has(n.slice(4))
+                : n.startsWith("event:")
+                ? eventByName.has(n.slice(6))
                 : byName.has(n))
           )
         : []
@@ -609,16 +711,20 @@
     return hint;
   }
 
-  // Query operator parser & search engine (@station, @"multi word", #class, !boss, $npc)
+  // Query operator parser & search engine (@station, @"multi word", #class, !boss, $npc, ~event)
   function parseQueryOperators(raw) {
     let s = (raw || "").trim();
     let bossOnly = false;
     let npcOnly = false;
+    let eventOnly = false;
     if (s.startsWith("!")) {
       bossOnly = true;
       s = s.slice(1).trim();
     } else if (s.startsWith("$")) {
       npcOnly = true;
+      s = s.slice(1).trim();
+    } else if (s.startsWith("~")) {
+      eventOnly = true;
       s = s.slice(1).trim();
     }
     const stations = [];
@@ -639,7 +745,7 @@
         textTokens.push(tok.toLowerCase());
       }
     }
-    return { bossOnly, npcOnly, stations, classes, text: textTokens.join(" ") };
+    return { bossOnly, npcOnly, eventOnly, stations, classes, text: textTokens.join(" ") };
   }
 
   function scoreMeta(meta, q) {
@@ -696,6 +802,17 @@
       return { parsed, results };
     }
 
+    if (parsed.eventOnly || cat === "events") {
+      for (const ev of EVENTS) {
+        if (prog === "pre" && ev.hm) continue;
+        if (prog === "hm" && !ev.hm) continue;
+        const s = scoreMeta(eventSearchMeta.get(ev.name), parsed.text);
+        if (s <= 0) continue;
+        results.push({ kind: "event", data: ev, score: s });
+      }
+      return { parsed, results };
+    }
+
     const hasOps = parsed.stations.length > 0 || parsed.classes.length > 0;
     if (cat === "all" && src === "any" && !hasOps && parsed.text) {
       for (const b of BOSSES) {
@@ -709,6 +826,12 @@
         if (prog === "hm" && !n.hm) continue;
         const s = scoreMeta(npcSearchMeta.get(n.name), parsed.text);
         if (s >= 260) results.push({ kind: "npc", data: n, score: s + 40 });
+      }
+      for (const ev of EVENTS) {
+        if (prog === "pre" && ev.hm) continue;
+        if (prog === "hm" && !ev.hm) continue;
+        const s = scoreMeta(eventSearchMeta.get(ev.name), parsed.text);
+        if (s >= 260) results.push({ kind: "event", data: ev, score: s + 35 });
       }
     }
 
@@ -743,6 +866,7 @@
     ITEMS,
     BOSSES,
     NPCS,
+    EVENTS,
     ARMOR_SETS,
     ANY_GROUPS,
     // Indexes
@@ -763,6 +887,13 @@
     npcShopMap,
     npcDropsMap,
     npcSearchMeta,
+    eventByName,
+    eventByLower,
+    summonToEvents,
+    bossToEvent,
+    eventDropsMap,
+    eventSearchMeta,
+    findEventForEnv,
     // State & DOM
     state,
     el,

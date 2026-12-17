@@ -78,6 +78,7 @@
 .op-chip code { font-family: var(--mono); color: var(--gold); }
 .op-chip.boss code { color: var(--boss); }
 .op-chip.npc code { color: var(--npc); }
+.op-chip.event code { color: var(--event); }
 .op-chip:hover { border-color: var(--gold); color: #fff; background: var(--slot-hover); }
 
 .spot-workspace {

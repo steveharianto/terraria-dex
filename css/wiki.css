@@ -52,6 +52,11 @@
   background: var(--npc-bg);
   border-color: var(--npc-bd);
 }
+.cat-pill[data-cat="events"].active {
+  color: var(--event);
+  background: var(--event-bg);
+  border-color: var(--event-bd);
+}
 
 .filter-controls {
   display: flex;
@@ -274,6 +279,7 @@
 .stat-chip.heal { color: var(--red); }
 .stat-chip.boss-hp { color: var(--boss); }
 .stat-chip.npc-shop { color: var(--npc); }
+.stat-chip.event-drops { color: var(--event); }
 
 /* Right Pane */
 .detail-pane {
@@ -457,6 +463,9 @@
 .hero-sprite.npc-sprite {
   border-color: var(--npc);
 }
+.hero-sprite.event-sprite {
+  border-color: var(--event);
+}
 
 .hero-info {
   flex: 1;
@@ -499,6 +508,11 @@
   color: var(--npc);
   background: var(--npc-bg);
   border-color: var(--npc-bd);
+}
+.tag-badge.event {
+  color: var(--event);
+  background: var(--event-bg);
+  border-color: var(--event-bd);
 }
 
 .hero-stats {
@@ -998,6 +1012,17 @@ button.npc-chip:hover {
   border-radius: 4px;
   flex-shrink: 0;
 }
+.event-pill {
+  font: 700 10px/1 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--event);
+  background: var(--event-bg);
+  border: 1px solid var(--event-bd);
+  padding: 2px 6px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
 
 /* NPC Happiness & Best Setup */
 .pref-grid {
@@ -1098,6 +1123,11 @@ button.npc-chip:hover {
   margin-bottom: 10px;
 }
 .summon-callout:hover { border-color: var(--gold); }
+.summon-callout.event-callout {
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.24), var(--panel));
+  border-color: var(--event-bd);
+}
+.summon-callout.event-callout:hover { border-color: var(--gold); }
 .summon-callout-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
 
 .tree-link {

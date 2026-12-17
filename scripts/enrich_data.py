@@ -601,6 +601,367 @@ NPCS = [
     },
 ]
 
+EVENTS = [
+    # Pre-Hardmode Combat & Mini-Events (6)
+    {
+        "name": "Slime Rain", "order": 1, "tier": "Pre-Hardmode", "hm": 0, "img": "Slime_Crown.png",
+        "shortTrigger": "Random daytime event (4.9% Pre-HM / 3.3% HM); kill 150 slimes to spawn King Slime",
+        "time": "Daytime (random start)",
+        "prereq": "Player with > 140 max HP & > 8 defense (otherwise rarer)",
+        "duration": "9–15 in-game hours (or ends after defeating King Slime)",
+        "summonItems": [],
+        "bosses": ["King Slime"],
+        "envKeywords": ["slime rain"],
+        "extraLootItems": ["Pink Gel"],
+        "triggers": [
+            "Occurs randomly during daytime (~4.9% chance per day in Pre-Hardmode, ~3.3% in Hardmode).",
+            "Green, Blue, Purple, and Pinky slimes fall continuously from the sky.",
+            "Defeat 150 slimes (75 if King Slime was already defeated) during the rain to summon King Slime."
+        ],
+        "waves": [],
+    },
+    {
+        "name": "Blood Moon", "order": 2, "tier": "Pre-Hardmode", "hm": 0, "img": "Bloody_Tear.png",
+        "shortTrigger": "11.1% chance at dusk (non-New Moon) with >120 HP, or use Bloody Tear",
+        "time": "Night (7:30 PM – 4:30 AM)",
+        "prereq": "Player with > 120 max HP (natural); anytime at night with Bloody Tear",
+        "duration": "1 full night (until 4:30 AM)",
+        "summonItems": ["Bloody Tear"],
+        "bosses": ["Dreadnautilus"],
+        "envKeywords": ["blood moon"],
+        "extraLootItems": ["Money Trough", "Shark Tooth Necklace", "Chum Bucket", "Vampire Frog Staff", "Sanguine Staff", "Drippler Crippler", "Bananarang", "KO Cannon"],
+        "triggers": [
+            "11.1% (1/9) chance at dusk (7:30 PM) on any night except a New Moon once a player has > 120 max HP.",
+            "Manually summon at night using a Bloody Tear (dropped by Blood Moon enemies/fishing).",
+            "Greatly increases enemy spawns, lets zombies open doors, and unlocks Blood Moon fishing enemies (Wandering Eye Fish, Zombie Merman, Blood Eel, Hemogoblin Shark, Dreadnautilus)."
+        ],
+        "waves": [
+            "Pre-Hardmode Fishing: Wandering Eye Fish, Zombie Merman (Vampire Frog Staff, Chum Bucket, Bloody Tear).",
+            "Hardmode Fishing: Blood Eel, Hemogoblin Shark, and Dreadnautilus (Sanguine Staff, Drippler Crippler, Haemorrhaxe)."
+        ],
+    },
+    {
+        "name": "Goblin Army", "order": 3, "tier": "Pre-Hardmode", "hm": 0, "img": "Goblin_Battle_Standard.png",
+        "shortTrigger": "Random at dawn after breaking a Shadow Orb/Crimson Heart, or use Goblin Battle Standard",
+        "time": "Anytime (natural at 4:30 AM)",
+        "prereq": "200+ max HP & 1+ Shadow Orb / Crimson Heart smashed",
+        "duration": "Until 100% cleared (80 + 40 per player with 200+ HP)",
+        "summonItems": ["Goblin Battle Standard"],
+        "bosses": [],
+        "envKeywords": ["goblin army"],
+        "extraLootItems": ["Harpoon", "Spiky Ball", "Shadowflame Knife", "Shadowflame Bow", "Shadowflame Hex Doll"],
+        "triggers": [
+            "33% chance each dawn until defeated once (then ~3.3% Pre-HM / ~1.67% HM) after smashing a Shadow Orb/Crimson Heart and reaching 200+ max HP.",
+            "Manually summon anytime using a Goblin Battle Standard (crafted from 10 Tattered Cloth + 5 Wood at a Loom).",
+            "Defeating it once unlocks the Bound Goblin Tinkerer in the Cavern layer."
+        ],
+        "waves": [
+            "Pre-Hardmode: Goblin Peon, Thief, Warrior, Archer, Sorcerer (drops Spiky Balls & Harpoon).",
+            "Hardmode: Adds Goblin Warlock mini-boss (drops Shadowflame Knife, Shadowflame Bow, Shadowflame Hex Doll)."
+        ],
+    },
+    {
+        "name": "Old One's Army", "order": 4, "tier": "Pre-Hardmode", "hm": 0, "img": "Eternia_Crystal.png",
+        "shortTrigger": "Place an Eternia Crystal onto an Eternia Crystal Stand (from Tavernkeep)",
+        "time": "Anytime",
+        "prereq": "Rescue Tavernkeep (post-EoW/BoC) & build a flat 61+ tile arena each side",
+        "duration": "5 waves (Tier 1) or 7 waves (Tiers 2 & 3)",
+        "summonItems": ["Eternia Crystal", "Eternia Crystal Stand"],
+        "bosses": ["Dark Mage", "Ogre", "Betsy"],
+        "envKeywords": ["old one's army"],
+        "extraLootItems": ["Defender Medal"],
+        "triggers": [
+            "Buy an Eternia Crystal Stand and Eternia Crystal from the Tavernkeep.",
+            "Place the Stand on a flat surface with at least 61 clear tiles on both left and right sides and 10+ tiles overhead.",
+            "Right-click the Stand with the Eternia Crystal to begin; protect the Crystal to earn Defender Medals."
+        ],
+        "waves": [
+            "Tier 1 (Pre-Mech): 5 waves, ends with Dark Mage (5 Defender Medals total).",
+            "Tier 2 (Post-1 Mech Boss): 7 waves, adds Ogre mini-boss (25 Defender Medals total).",
+            "Tier 3 (Post-Golem): 7 waves, ends with Betsy boss (100 Defender Medals total)."
+        ],
+    },
+    {
+        "name": "The Torch God", "order": 5, "tier": "Pre-Hardmode", "hm": 0, "img": "Torch_God's_Favor.png",
+        "shortTrigger": "Place 101+ Torches close together in Underground or Cavern layer",
+        "time": "Anytime (Underground / Cavern)",
+        "prereq": "Haven't used Torch God's Favor on this character",
+        "duration": "~1 minute (until all ~100 torches fire & extinguish)",
+        "summonItems": ["Torch"],
+        "bosses": [],
+        "envKeywords": ["torch god"],
+        "extraLootItems": ["Torch God's Favor"],
+        "triggers": [
+            "Go below the Surface (Underground or Cavern layer) and place at least 101 Torches within a small area.",
+            "The torches fire targeted fireballs one by one and extinguish; dodge until every torch has fired.",
+            "Surviving awards Torch God's Favor (permanently converts placed normal torches into matching biome torches for Torch Luck)."
+        ],
+        "waves": [],
+    },
+    {
+        "name": "Party", "order": 6, "tier": "Pre-Hardmode", "hm": 0, "img": "Party_Center.png",
+        "shortTrigger": "10% chance each dawn with 5+ Town NPCs, or activate a Party Center",
+        "time": "Daytime (4:30 AM – 7:30 PM)",
+        "prereq": "At least 5 Town NPCs (or buy Party Center from Party Girl)",
+        "duration": "Until 7:30 PM",
+        "summonItems": ["Party Center"],
+        "bosses": [],
+        "envKeywords": ["party"],
+        "extraLootItems": ["Slice of Cake", "Bundled Party Balloons", "Pigronata", "Silly Sunflower Petals"],
+        "triggers": [
+            "10% chance at dawn (4:30 AM) once 5+ Town NPCs are housed, or trigger manually via a Party Center.",
+            "Talk to Party Girl during a Party for a free Slice of Cake (+20% movement & mining speed buff station).",
+            "Natural Parties also unlock the Cool Slime Town Slime."
+        ],
+        "waves": [],
+    },
+    # Weather & Environmental Events (4)
+    {
+        "name": "Rain & Blizzard", "order": 7, "tier": "Weather", "hm": 0, "img": "Rain_Cloud.png",
+        "shortTrigger": "Occurs randomly on the Surface (becomes a Blizzard in Snow biome)",
+        "time": "Anytime (natural weather)",
+        "prereq": "None (Ice Golem & Angry Nimbus require Hardmode)",
+        "duration": "~24 in-game hours",
+        "summonItems": [],
+        "bosses": ["Deerclops"],
+        "envKeywords": ["rain", "blizzard"],
+        "extraLootItems": ["Umbrella Hat", "Rain Hat", "Rain Coat", "Nimbus Rod", "Frost Core", "Frost Feather"],
+        "triggers": [
+            "Starts randomly on the Surface; in the Snow biome, Rain becomes a Blizzard.",
+            "Increases fishing power by +20% and spawns Rain/Blizzard-exclusive enemies.",
+            "In Hardmode, Angry Nimbus drops the Nimbus Rod and Blizzards spawn Ice Golems (Frost Core for Frost Armor)."
+        ],
+        "waves": [
+            "Pre-Hardmode: Umbrella Slime, Flying Fish, Raincoat Zombie; Deerclops can spawn naturally during a midnight Blizzard.",
+            "Hardmode: Angry Nimbus (Nimbus Rod), Rainbow Slime (Hallow Rain), Ice Golem (Frost Core & Frost Feather)."
+        ],
+    },
+    {
+        "name": "Windy Day", "order": 8, "tier": "Weather", "hm": 0, "img": "Pin_Wheel.png",
+        "shortTrigger": "Occurs naturally during daytime when Surface wind exceeds 20 mph",
+        "time": "Daytime (wind > 20 mph)",
+        "prereq": "None",
+        "duration": "While wind remains above 20 mph during daytime",
+        "summonItems": [],
+        "bosses": [],
+        "envKeywords": ["windy day"],
+        "extraLootItems": ["Paper Airplane", "White Paper Airplane"],
+        "triggers": [
+            "Happens naturally during daytime whenever Surface wind speed exceeds 20 mph (check with Weather Radio).",
+            "Spawns Windy Balloons (carrying slimes), Angry Dandelions, and collectible Kites dropped by enemies.",
+            "Zoologist sells extra kites during a Windy Day."
+        ],
+        "waves": [],
+    },
+    {
+        "name": "Sandstorm", "order": 9, "tier": "Weather", "hm": 0, "img": "Forbidden_Fragment.png",
+        "shortTrigger": "Occurs randomly in Desert biomes (spawns Sand Elementals in Hardmode)",
+        "time": "Anytime (Desert weather)",
+        "prereq": "None (Sand Elemental & Forbidden Fragment require Hardmode)",
+        "duration": "8–24 in-game hours",
+        "summonItems": [],
+        "bosses": [],
+        "envKeywords": ["sandstorm"],
+        "extraLootItems": ["Forbidden Fragment", "Mandible Blade", "Ancient Horn"],
+        "triggers": [
+            "Occurs naturally at random in Surface Desert biomes, blowing sand and pushing players sideways.",
+            "Spawns Angry Tumblers (Pre-HM) and Sand Sharks, Crystal Threshers, and Sand Elementals (Hardmode).",
+            "Hardmode Sand Elementals drop Forbidden Fragments (used to craft Forbidden Armor and Spirit Flame)."
+        ],
+        "waves": [],
+    },
+    {
+        "name": "Lantern Night", "order": 10, "tier": "Weather", "hm": 0, "img": "Release_Lantern.png",
+        "shortTrigger": "Occurs the night after defeating any new Boss or Invasion for the first time",
+        "time": "Night (7:30 PM – 4:30 AM)",
+        "prereq": "Defeat any boss/invasion (also occurs randomly after Moon Lord)",
+        "duration": "1 night",
+        "summonItems": [],
+        "bosses": [],
+        "envKeywords": ["lantern night"],
+        "extraLootItems": ["Release Lantern"],
+        "triggers": [
+            "Automatically triggers at dusk (7:30 PM) after defeating any boss or invasion for the first time.",
+            "Grants a +0.3 global Luck bonus all night (better drop rates, fishing catches, and damage rolls).",
+            "Party Girl sells Release Lanterns during Lantern Nights."
+        ],
+        "waves": [],
+    },
+    # Hardmode Invasions & Moon Events (7)
+    {
+        "name": "Pirate Invasion", "order": 11, "tier": "Hardmode", "hm": 1, "img": "Pirate_Map.png",
+        "shortTrigger": "Random at dawn in Hardmode (post-Altar), or use a Pirate Map",
+        "time": "Anytime (natural at 4:30 AM)",
+        "prereq": "Hardmode + 200+ max HP & 1+ Demon/Crimson Altar smashed",
+        "duration": "Until 100% cleared (120 + 60 per player)",
+        "summonItems": ["Pirate Map"],
+        "bosses": ["Flying Dutchman"],
+        "envKeywords": ["pirate invasion"],
+        "extraLootItems": ["Coin Gun", "Lucky Coin", "Discount Card", "Gold Ring", "Cutlass", "The Black Spot"],
+        "triggers": [
+            "Occurs randomly at dawn in Hardmode (~3.3% before first defeat, ~1.9% after) once an Altar has been smashed.",
+            "Manually summon anytime using a Pirate Map (1% drop from any enemy killed in the Ocean biome in Hardmode).",
+            "Defeating it once unlocks the Pirate NPC; drops key money-farming accessories (Lucky Coin, Discount Card, Gold Ring) and Coin Gun."
+        ],
+        "waves": [],
+    },
+    {
+        "name": "Frost Legion", "order": 12, "tier": "Hardmode", "hm": 1, "img": "Snow_Globe.png",
+        "shortTrigger": "Summoned exclusively with a Snow Globe (from Christmas Presents in Hardmode)",
+        "time": "Anytime",
+        "prereq": "Hardmode (Snow Globe drops from Presents opened in Hardmode)",
+        "duration": "Until 100% cleared (120 + 60 per player)",
+        "summonItems": ["Snow Globe"],
+        "bosses": [],
+        "envKeywords": ["frost legion"],
+        "extraLootItems": ["Snow Block"],
+        "triggers": [
+            "Open Presents (dropped during Christmas Dec 15–31 or post-Wave 15 Frost Moon) in a Hardmode world for a Snow Globe (6.7% chance).",
+            "Use the Snow Globe to summon Mister Stabby, Snow Balla, and Snowman Gangsta.",
+            "Defeating the Frost Legion allows Santa Claus to move in during the Christmas season."
+        ],
+        "waves": [],
+    },
+    {
+        "name": "Solar Eclipse", "order": 13, "tier": "Hardmode", "hm": 1, "img": "Solar_Tablet.png",
+        "shortTrigger": "5% chance each dawn post-Mech Boss, or use a Solar Tablet",
+        "time": "Day (4:30 AM – 7:30 PM)",
+        "prereq": "Any Mechanical Boss defeated (Mothron requires all 3 Mech Bosses)",
+        "duration": "1 full day (until 7:30 PM)",
+        "summonItems": ["Solar Tablet"],
+        "bosses": ["Mothron"],
+        "envKeywords": ["solar eclipse"],
+        "extraLootItems": ["Broken Hero Sword", "Death Sickle", "Moon Stone", "Neptune's Shell", "The Eye of Cthulhu", "Terra Toilet"],
+        "triggers": [
+            "5% (1/20) chance to occur naturally at dawn (4:30 AM) after defeating at least one Mechanical Boss.",
+            "Manually summon during daytime with a Solar Tablet (crafted from 8 Solar Tablet Fragments from Jungle Temple).",
+            "Essential for Broken Hero Swords (Terra Blade & True Night's Edge/Excalibur progression) and Celestial Shell materials."
+        ],
+        "waves": [
+            "Post-1 Mech Boss: Vampire (Moon Stone), Creature from the Deep (Neptune's Shell), Reaper (Death Sickle), Frankenstein, Swamp Thing.",
+            "Post-All 3 Mech Bosses: Mothron spawns (Broken Hero Sword, Mothron Wings, The Eye of Cthulhu yoyo).",
+            "Post-Plantera: Psycho (Psycho Knife), Butcher (Butcher's Chainsaw), Deadly Sphere (Deadly Sphere Staff), Nailhead (Nail Gun), Dr. Man Fly (Toxic Flask)."
+        ],
+    },
+    {
+        "name": "Pumpkin Moon", "order": 14, "tier": "Hardmode", "hm": 1, "img": "Pumpkin_Moon_Medallion.png",
+        "shortTrigger": "Use a Pumpkin Moon Medallion at night (crafted post-Plantera)",
+        "time": "Night (7:30 PM – 4:30 AM)",
+        "prereq": "Post-Plantera (requires Ectoplasm from Hardmode Dungeon)",
+        "duration": "1 night (15 waves + endless Wave 15+)",
+        "summonItems": ["Pumpkin Moon Medallion"],
+        "bosses": ["Mourning Wood", "Pumpking"],
+        "envKeywords": ["pumpkin moon"],
+        "extraLootItems": ["The Horseman's Blade", "Spooky Wood", "Witch's Broom", "Raven Staff", "Dark Harvest", "Necromantic Scroll"],
+        "triggers": [
+            "Craft a Pumpkin Moon Medallion (30 Pumpkin + 5 Ectoplasm + 10 Hallowed Bar at Mythril/Orichalcum Anvil).",
+            "Use it at night (7:30 PM or later); clear waves quickly to reach Wave 15 where boss drop rates hit 100%.",
+            "Reaching Wave 15 triggers 1 full in-game day of the Halloween seasonal event the next morning."
+        ],
+        "waves": [
+            "Waves 1–3: Scarecrow, Splinterling, Hellhound, Poltergeist.",
+            "Waves 4–6: Mourning Wood spawns (Spooky Wood, Necromantic Scroll, Hexxed Branch, Witch's Broom in Expert).",
+            "Waves 7–15+: Pumpking spawns (The Horseman's Blade for Zenith, Raven Staff, Dark Harvest, Candy Corn Rifle)."
+        ],
+    },
+    {
+        "name": "Frost Moon", "order": 15, "tier": "Hardmode", "hm": 1, "img": "Naughty_Present.png",
+        "shortTrigger": "Use a Naughty Present at night (crafted post-Plantera)",
+        "time": "Night (7:30 PM – 4:30 AM)",
+        "prereq": "Post-Plantera (requires Ectoplasm from Hardmode Dungeon)",
+        "duration": "1 night (20 waves + endless Wave 20+)",
+        "summonItems": ["Naughty Present"],
+        "bosses": ["Everscream", "Santa-NK1", "Ice Queen"],
+        "envKeywords": ["frost moon"],
+        "extraLootItems": ["Razorpine", "Blizzard Staff", "Chain Gun", "North Pole", "Snowman Cannon", "Festive Wings"],
+        "triggers": [
+            "Craft a Naughty Present (20 Silk + 5 Ectoplasm + 5 Soul of Fright at Mythril/Orichalcum Anvil).",
+            "Use it at night (7:30 PM or later); higher waves dramatically raise boss drop rates.",
+            "Reaching Wave 15 triggers 1 full in-game day of the Christmas seasonal event the next morning."
+        ],
+        "waves": [
+            "Waves 1–3: Present Mimic, Flocko, Gingerbread Man, Zombie Elf, Elf Archer.",
+            "Waves 4–6: Everscream spawns (Razorpine, Christmas Tree Sword, Festive Wings).",
+            "Waves 7–10: Santa-NK1 spawns (Chain Gun, Elf Melter).",
+            "Waves 11–20+: Ice Queen spawns (Blizzard Staff, North Pole, Snowman Cannon, Baby Grinch's Mischief Whistle)."
+        ],
+    },
+    {
+        "name": "Martian Madness", "order": 16, "tier": "Hardmode", "hm": 1, "img": "Cosmic_Car_Key.png",
+        "shortTrigger": "Let a Martian Probe scan you and escape in the outer thirds (post-Golem)",
+        "time": "Anytime",
+        "prereq": "Golem defeated",
+        "duration": "Until 100% cleared",
+        "summonItems": [],
+        "bosses": ["Martian Saucer"],
+        "envKeywords": ["martian madness"],
+        "extraLootItems": ["Influx Waver", "Cosmic Car Key", "Xeno Staff", "Xenopopper", "Electrosphere Launcher", "Laser Machinegun", "Anti-Gravity Hook"],
+        "triggers": [
+            "Defeat Golem first, then travel to the outer left or right thirds of the world (Surface or Space — use a Water Candle & Battle Potion).",
+            "Wait for a Martian Probe to appear, step into its green scan beam until it turns red, and let it fly off-screen without killing it.",
+            "Return to your town/arena to fight Martian Saucer for Influx Waver (Zenith ingredient), Cosmic Car Key mount, and Xeno Staff."
+        ],
+        "waves": [],
+    },
+    {
+        "name": "Lunar Events", "order": 17, "tier": "Hardmode", "hm": 1, "img": "Celestial_Sigil.png",
+        "shortTrigger": "Starts immediately upon defeating Lunatic Cultist at the Dungeon",
+        "time": "Anytime (world-wide until all 4 Pillars fall)",
+        "prereq": "Defeat Golem, then defeat Lunatic Cultist",
+        "duration": "Until all 4 Celestial Pillars are destroyed (spawns Moon Lord 1 min later)",
+        "summonItems": [],
+        "bosses": ["Lunatic Cultist", "Solar Pillar", "Vortex Pillar", "Nebula Pillar", "Stardust Pillar", "Moon Lord"],
+        "envKeywords": ["lunar events"],
+        "extraLootItems": ["Solar Fragment", "Vortex Fragment", "Nebula Fragment", "Stardust Fragment"],
+        "triggers": [
+            "Defeat the Lunatic Cultist outside the Dungeon entrance (post-Golem).",
+            "Four Celestial Pillars (Solar, Vortex, Nebula, Stardust) spawn across the Surface, each protected by a shield.",
+            "Defeat 100 enemies (150 in Expert/Master) inside each Pillar's zone to drop its shield, destroy the Pillar for Fragments, and trigger Moon Lord after the 4th Pillar falls."
+        ],
+        "waves": [
+            "Solar Pillar → Solar Fragments (Solar Eruption, Daybreak, Solar Flare Armor).",
+            "Vortex Pillar → Vortex Fragments (Vortex Beater, Phantasm, Vortex Armor).",
+            "Nebula Pillar → Nebula Fragments (Nebula Arcanum, Nebula Blaze, Nebula Armor).",
+            "Stardust Pillar → Stardust Fragments (Stardust Dragon Staff, Stardust Cell Staff, Stardust Armor)."
+        ],
+    },
+    # Seasonal Events (2)
+    {
+        "name": "Halloween", "order": 18, "tier": "Seasonal", "hm": 0, "img": "Goodie_Bag.png",
+        "shortTrigger": "Active Oct 20 – Nov 3, or for 1 in-game day after Wave 15 of Pumpkin Moon",
+        "time": "All day (Oct 20 – Nov 3 or post-Pumpkin Moon Wave 15)",
+        "prereq": "None (seasonal date or Pumpkin Moon Wave 15)",
+        "duration": "Seasonal window (or 1 in-game day)",
+        "summonItems": ["Pumpkin Moon Medallion"],
+        "bosses": [],
+        "envKeywords": ["halloween"],
+        "extraLootItems": ["Goodie Bag", "Bloody Machete", "Bladed Glove", "Pumpkin"],
+        "triggers": [
+            "Automatically active between October 20 and November 3 based on your device clock.",
+            "Can be triggered anytime for 1 in-game day by reaching Wave 15 of the Pumpkin Moon.",
+            "All enemies have a 1.25% chance to drop Goodie Bags (vanity & pets); Pumpkins grow naturally on grass; NPCs sell Halloween costumes."
+        ],
+        "waves": [],
+    },
+    {
+        "name": "Christmas", "order": 19, "tier": "Seasonal", "hm": 0, "img": "Present.png",
+        "shortTrigger": "Active Dec 15 – Dec 31, or for 1 in-game day after Wave 15 of Frost Moon",
+        "time": "All day (Dec 15 – Dec 31 or post-Frost Moon Wave 15)",
+        "prereq": "None (seasonal date or Frost Moon Wave 15)",
+        "duration": "Seasonal window (or 1 in-game day)",
+        "summonItems": ["Naughty Present"],
+        "bosses": [],
+        "envKeywords": ["christmas"],
+        "extraLootItems": ["Present", "Snow Globe", "Candy Cane Sword", "Fruitcake Chakram", "Hand Warmer", "Red Ryder"],
+        "triggers": [
+            "Automatically active between December 15 and December 31 based on your device clock.",
+            "Can be triggered anytime for 1 in-game day by reaching Wave 15 of the Frost Moon.",
+            "All enemies have a 7.69% (1/13) chance to drop Presents (contains Snow Globe in Hardmode, weapons, and vanity); unlocks Santa Claus after Frost Legion."
+        ],
+        "waves": [],
+    },
+]
+
 
 def apply_image_and_group_fixes(data: dict) -> int:
     changed = 0
@@ -629,6 +990,7 @@ def apply_image_and_group_fixes(data: dict) -> int:
                     cleaned_npcs.append(norm)
             buy["npcs"] = cleaned_npcs
     data["npcs"] = NPCS
+    data["events"] = EVENTS
     for boss in data.get("bosses", []):
         ov = BOSS_IMAGE_OVERRIDES.get(boss["name"])
         if ov and boss.get("img") != ov:

@@ -12,6 +12,7 @@
     bossByName,
     bossByAlias,
     npcByName,
+    eventByName,
     state,
     el,
     saveJson,
@@ -345,6 +346,22 @@
                   <span class="row-title" style="display:flex;align-items:center;gap:5px;">
                     <span>${esc(n.name)}</span>
                     <span class="npc-pill">NPC</span>
+                  </span>
+                </button>
+                <button type="button" class="icon-btn" data-unpin="${esc(key)}" title="Unpin">✕</button>
+              </div>
+            `;
+          }
+          if (key.startsWith("event:")) {
+            const ev = eventByName.get(key.slice(6));
+            if (!ev) return "";
+            return `
+              <div class="drawer-row">
+                <button type="button" class="drawer-row-btn" data-event="${esc(ev.name)}">
+                  <span class="sprite-box">${spriteHtml(ev)}</span>
+                  <span class="row-title" style="display:flex;align-items:center;gap:5px;">
+                    <span>${esc(ev.name)}</span>
+                    <span class="event-pill">EVENT</span>
                   </span>
                 </button>
                 <button type="button" class="icon-btn" data-unpin="${esc(key)}" title="Unpin">✕</button>

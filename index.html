@@ -42,7 +42,7 @@
           type="search"
           autocomplete="off"
           spellcheck="false"
-          placeholder="Search items, @bench, #melee, !boss, $npc..."
+          placeholder="Search items, @bench, #melee, !boss, $npc, ~event..."
           aria-label="Search Terraria items"
         >
         <button id="clearSearchBtn" class="icon-btn hidden" title="Clear search (Esc)" aria-label="Clear search">✕</button>
@@ -207,7 +207,7 @@
       <div id="spotShell" class="spot-shell t-panel">
         <div class="spot-input-row">
           <span class="spot-ico" aria-hidden="true">⌕</span>
-          <input id="spotInput" class="spot-input" type="search" autocomplete="off" spellcheck="false" placeholder="Jump to item, @anvil, #melee, !plantera, $goblin..." aria-label="Spotlight search">
+          <input id="spotInput" class="spot-input" type="search" autocomplete="off" spellcheck="false" placeholder="Jump to item, @anvil, #melee, !plantera, $goblin, ~eclipse..." aria-label="Spotlight search">
           <button id="spotClearBtn" class="t-btn nav-btn hidden" type="button">Clear</button>
           <kbd class="kbd-hint">Esc</kbd>
           <button id="spotCloseBtn" class="icon-btn mobile-only" type="button" aria-label="Close Spotlight">✕</button>
@@ -223,6 +223,7 @@
           <button type="button" class="op-chip" data-op="#summon"><code>#summon</code></button>
           <button type="button" class="op-chip boss" data-op="!"><code>!boss</code></button>
           <button type="button" class="op-chip npc" data-op="$"><code>$npc</code></button>
+          <button type="button" class="op-chip event" data-op="~"><code>~event</code></button>
         </div>
 
         <div id="spotRecent" class="spot-recent hidden"></div>
