@@ -15,6 +15,7 @@
   const CATEGORIES = [
     ["all", "All"],
     ["bosses", "Bosses"],
+    ["npcs", "NPCs"],
     ["weapons", "Weapons"],
     ["armor", "Armor"],
     ["accessories", "Accessories"],
@@ -99,6 +100,7 @@
 
   const ITEMS = DATA.items;
   const BOSSES = DATA.bosses || [];
+  const NPCS = DATA.npcs || [];
   const ARMOR_SETS = DATA.armorSets || {};
   const ANY_GROUPS = DATA.anyGroups || {};
 
@@ -116,6 +118,12 @@
   const summonToBosses = new Map();
   const bossDropsMap = new Map();
   const bossSearchMeta = new Map();
+
+  const npcByName = new Map();
+  const npcByLower = new Map();
+  const npcShopMap = new Map();
+  const npcDropsMap = new Map();
+  const npcSearchMeta = new Map();
 
   function resolveItemByName(name) {
     if (!name) return null;
@@ -198,6 +206,33 @@
     bossDropsMap.set(boss.name, []);
   }
 
+  for (const npc of NPCS) {
+    npcByName.set(npc.name, npc);
+    npcByLower.set(npc.name.toLowerCase(), npc);
+    npcShopMap.set(npc.name, []);
+    npcDropsMap.set(npc.name, []);
+    const prefExtra = [];
+    if (npc.prefs) {
+      for (const grp of [npc.prefs.biome, npc.prefs.npc]) {
+        if (!grp) continue;
+        prefExtra.push(...(grp.love || []), ...(grp.like || []), ...(grp.dislike || []), ...(grp.hate || []));
+      }
+    }
+    const extra = [
+      npc.tier,
+      npc.role,
+      npc.shortUnlock,
+      npc.bestSetup,
+      ...(npc.unlock || []),
+      ...(npc.services || []),
+      ...prefExtra,
+    ];
+    npcSearchMeta.set(npc.name, {
+      nameLower: npc.name.toLowerCase(),
+      extraLower: extra.join(" ").toLowerCase(),
+    });
+  }
+
   // Pass 2: Single pass over ITEMS for name/id, search meta, boss drops, bag loot & usedIn
   const usedInSeen = new Map();
   function addUsedIn(targetKey, entry) {
@@ -260,6 +295,15 @@
             viaBag: false,
           });
         }
+        const npcDropper = npcByLower.get(d.src.toLowerCase());
+        if (npcDropper) {
+          npcDropsMap.get(npcDropper.name).push({
+            item,
+            rate: d.rate || "—",
+            qty: d.qty || "1",
+            note: d.note || "",
+          });
+        }
       }
     }
 
@@ -280,7 +324,19 @@
     }
 
     if (item.buy) {
-      if (item.buy.npcs) extra.push(...item.buy.npcs);
+      if (item.buy.npcs) {
+        extra.push(...item.buy.npcs);
+        for (const nName of item.buy.npcs) {
+          const npc = npcByName.get(nName) || npcByLower.get(nName.toLowerCase());
+          if (npc) {
+            npcShopMap.get(npc.name).push({
+              item,
+              cost: item.buy.cost || "",
+              copper: item.buy.copper || 0,
+            });
+          }
+        }
+      }
       if (item.buy.cost) extra.push(item.buy.cost);
     }
     if (item.fx) extra.push(...item.fx);
@@ -300,6 +356,12 @@
     addBossDrop(bossName, entry);
   }
   for (const list of bossDropsMap.values()) {
+    list.sort((a, b) => (raritySortRank(b.item.r) - raritySortRank(a.item.r)) || a.item.name.localeCompare(b.item.name));
+  }
+  for (const list of npcShopMap.values()) {
+    list.sort((a, b) => (raritySortRank(b.item.r) - raritySortRank(a.item.r)) || (b.copper - a.copper) || a.item.name.localeCompare(b.item.name));
+  }
+  for (const list of npcDropsMap.values()) {
     list.sort((a, b) => (raritySortRank(b.item.r) - raritySortRank(a.item.r)) || a.item.name.localeCompare(b.item.name));
   }
   for (const list of usedIn.values()) {
@@ -371,7 +433,15 @@
     histIdx: -1,
     watchlist: loadJson("terrariadex_watchlist", (a) =>
       Array.isArray(a)
-        ? a.filter((n) => (typeof n === "string" && (n.startsWith("boss:") ? bossByName.has(n.slice(5)) : byName.has(n))))
+        ? a.filter(
+            (n) =>
+              typeof n === "string" &&
+              (n.startsWith("boss:")
+                ? bossByName.has(n.slice(5))
+                : n.startsWith("npc:")
+                ? npcByName.has(n.slice(4))
+                : byName.has(n))
+          )
         : []
     ),
     recentQueries: loadJson("td_recent_queries", (a) => (Array.isArray(a) ? a.slice(0, 8) : [])),
@@ -539,12 +609,16 @@
     return hint;
   }
 
-  // Query operator parser & search engine (@station, @"multi word", #class, !boss)
+  // Query operator parser & search engine (@station, @"multi word", #class, !boss, $npc)
   function parseQueryOperators(raw) {
     let s = (raw || "").trim();
     let bossOnly = false;
+    let npcOnly = false;
     if (s.startsWith("!")) {
       bossOnly = true;
+      s = s.slice(1).trim();
+    } else if (s.startsWith("$")) {
+      npcOnly = true;
       s = s.slice(1).trim();
     }
     const stations = [];
@@ -565,7 +639,7 @@
         textTokens.push(tok.toLowerCase());
       }
     }
-    return { bossOnly, stations, classes, text: textTokens.join(" ") };
+    return { bossOnly, npcOnly, stations, classes, text: textTokens.join(" ") };
   }
 
   function scoreMeta(meta, q) {
@@ -611,6 +685,17 @@
       return { parsed, results };
     }
 
+    if (parsed.npcOnly || cat === "npcs") {
+      for (const n of NPCS) {
+        if (prog === "pre" && n.hm) continue;
+        if (prog === "hm" && !n.hm) continue;
+        const s = scoreMeta(npcSearchMeta.get(n.name), parsed.text);
+        if (s <= 0) continue;
+        results.push({ kind: "npc", data: n, score: s });
+      }
+      return { parsed, results };
+    }
+
     const hasOps = parsed.stations.length > 0 || parsed.classes.length > 0;
     if (cat === "all" && src === "any" && !hasOps && parsed.text) {
       for (const b of BOSSES) {
@@ -618,6 +703,12 @@
         if (prog === "hm" && !b.hm) continue;
         const s = scoreMeta(bossSearchMeta.get(b.name), parsed.text);
         if (s >= 260) results.push({ kind: "boss", data: b, score: s + 50 });
+      }
+      for (const n of NPCS) {
+        if (prog === "pre" && n.hm) continue;
+        if (prog === "hm" && !n.hm) continue;
+        const s = scoreMeta(npcSearchMeta.get(n.name), parsed.text);
+        if (s >= 260) results.push({ kind: "npc", data: n, score: s + 40 });
       }
     }
 
@@ -651,6 +742,7 @@
     PG_COLS,
     ITEMS,
     BOSSES,
+    NPCS,
     ARMOR_SETS,
     ANY_GROUPS,
     // Indexes
@@ -666,6 +758,11 @@
     summonToBosses,
     bossDropsMap,
     bossSearchMeta,
+    npcByName,
+    npcByLower,
+    npcShopMap,
+    npcDropsMap,
+    npcSearchMeta,
     // State & DOM
     state,
     el,

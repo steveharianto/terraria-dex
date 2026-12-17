@@ -8,8 +8,11 @@
   const {
     ITEMS,
     BOSSES,
+    NPCS,
     bossByName,
     bossByAlias,
+    npcByName,
+    npcByLower,
     state,
     el,
     resolveItemByName,
@@ -30,6 +33,7 @@
     selectEntry,
     selectItem,
     selectBoss,
+    selectNpc,
     updateNavUi,
     updateKbFocus,
     renderLanding,
@@ -90,7 +94,7 @@
       }
     } else if (!opts.skipHash) {
       if (state.selected) {
-        const pfx = state.selected.kind === "boss" ? "#boss=" : "#item=";
+        const pfx = state.selected.kind === "boss" ? "#boss=" : state.selected.kind === "npc" ? "#npc=" : "#item=";
         history.replaceState(null, "", `${pfx}${encodeURIComponent(state.selected.data.name)}`);
       } else {
         history.replaceState(null, "", location.pathname + location.search);
@@ -128,6 +132,14 @@
       const name = safeDecode(mb[1]);
       if (bossByName.has(name) || bossByAlias.has(name.toLowerCase())) {
         selectBoss(name, { skipHash: true, fromHistory });
+        return;
+      }
+    }
+    const mn = h.match(/npc=([^&]+)/);
+    if (mn) {
+      const name = safeDecode(mn[1]);
+      if (npcByName.has(name) || npcByLower.has(name.toLowerCase())) {
+        selectNpc(name, { skipHash: true, fromHistory });
         return;
       }
     }
@@ -191,6 +203,15 @@
       if (bossBtn) {
         setView("wiki", { skipHash: true });
         selectBoss(bossBtn.dataset.boss);
+        el.watchlistDrawer.classList.add("hidden");
+        el.watchlistBtn.setAttribute("aria-expanded", "false");
+        TD.syncDrawerBackdrop();
+        return;
+      }
+      const npcBtn = e.target.closest("[data-npc]");
+      if (npcBtn) {
+        setView("wiki", { skipHash: true });
+        selectNpc(npcBtn.dataset.npc);
         el.watchlistDrawer.classList.add("hidden");
         el.watchlistBtn.setAttribute("aria-expanded", "false");
         TD.syncDrawerBackdrop();

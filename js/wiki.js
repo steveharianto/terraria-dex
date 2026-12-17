@@ -12,6 +12,7 @@
     KEY_BOSSES,
     ITEMS,
     BOSSES,
+    NPCS,
     ARMOR_SETS,
     ANY_GROUPS,
     byName,
@@ -21,6 +22,10 @@
     bossByAlias,
     summonToBosses,
     bossDropsMap,
+    npcByName,
+    npcByLower,
+    npcShopMap,
+    npcDropsMap,
     state,
     el,
     resolveItemByName,
@@ -100,7 +105,7 @@
 
     const { parsed, results } = queryItemsAndBosses(qRaw, { cat: state.cat, src: state.src, prog: state.prog });
 
-    if (parsed.bossOnly || state.cat === "bosses") {
+    if (parsed.bossOnly || state.cat === "bosses" || parsed.npcOnly || state.cat === "npcs") {
       results.sort((a, b) => {
         if (state.sort === "name") return a.data.name.localeCompare(b.data.name);
         if (parsed.text && b.score !== a.score) return b.score - a.score;
@@ -144,7 +149,13 @@
   function renderList(resetScroll = false) {
     const total = state.filtered.length;
     const isBoss = state.cat === "bosses" || state.query.trim().startsWith("!");
-    el.resultCount.textContent = `${total.toLocaleString()} ${total === 1 ? (isBoss ? "boss" : "item") : (isBoss ? "bosses" : "items")}`;
+    const isNpc = state.cat === "npcs" || state.query.trim().startsWith("$");
+    const unit = isBoss
+      ? (total === 1 ? "boss" : "bosses")
+      : isNpc
+      ? (total === 1 ? "NPC" : "NPCs")
+      : (total === 1 ? "item" : "items");
+    el.resultCount.textContent = `${total.toLocaleString()} ${unit}`;
 
     if (resetScroll) {
       el.itemList.innerHTML = "";
@@ -193,6 +204,20 @@
           </span>
           <span class="stat-chip boss-hp">${esc(baseHp)}</span>
         `;
+      } else if (entry.kind === "npc") {
+        const n = entry.data;
+        const shopCount = (npcShopMap.get(n.name) || []).length;
+        btn.innerHTML = `
+          <span class="sprite-box">${spriteHtml(n, null, false, true)}</span>
+          <span class="row-main">
+            <div class="row-title" style="display:flex;align-items:center;gap:6px;">
+              <span>${esc(n.name)}</span>
+              <span class="npc-pill">${esc(n.tier)}</span>
+            </div>
+            <div class="row-sub-text">${esc(n.shortUnlock)}</div>
+          </span>
+          ${shopCount ? `<span class="stat-chip npc-shop">${shopCount} sold</span>` : '<span class="stat-chip npc-shop">NPC</span>'}
+        `;
       } else {
         const item = entry.data;
         const hint = getQuickHint(item.name);
@@ -218,6 +243,10 @@
     if (kind === "boss") {
       data = typeof nameOrObj === "string"
         ? (bossByName.get(nameOrObj) || bossByAlias.get(nameOrObj.toLowerCase()))
+        : nameOrObj;
+    } else if (kind === "npc") {
+      data = typeof nameOrObj === "string"
+        ? (npcByName.get(nameOrObj) || npcByLower.get(nameOrObj.toLowerCase()))
         : nameOrObj;
     } else {
       data = typeof nameOrObj === "string" ? resolveItemByName(nameOrObj) : nameOrObj;
@@ -245,7 +274,7 @@
     }
 
     if (!opts.skipHash && state.view === "wiki") {
-      const prefix = kind === "boss" ? "#boss=" : "#item=";
+      const prefix = kind === "boss" ? "#boss=" : kind === "npc" ? "#npc=" : "#item=";
       const nextHash = `${prefix}${encodeURIComponent(data.name)}`;
       if (location.hash !== nextHash) {
         if (TD.isMobileViewport() && !opts.fromHistory) {
@@ -261,6 +290,7 @@
     if (TD.syncMobileSearchBar) TD.syncMobileSearchBar();
     updateNavUi();
     if (kind === "boss") renderBossDetail(data);
+    else if (kind === "npc") renderNpcDetail(data);
     else renderDetail();
     syncSelectedRowClass();
     if (TD.updatePageTitle) TD.updatePageTitle();
@@ -272,6 +302,10 @@
 
   function selectBoss(nameOrBoss, opts = {}) {
     selectEntry("boss", nameOrBoss, opts);
+  }
+
+  function selectNpc(nameOrNpc, opts = {}) {
+    selectEntry("npc", nameOrNpc, opts);
   }
 
   function syncSelectedRowClass() {
@@ -305,9 +339,14 @@
     }
     const name = state.selected.data.name;
     const wikiUrl = `https://terraria.wiki.gg/wiki/${encodeURIComponent(name.replace(/ /g, "_"))}`;
-    const pinKey = state.selected.kind === "boss" ? `boss:${name}` : name;
+    const pinKey =
+      state.selected.kind === "boss"
+        ? `boss:${name}`
+        : state.selected.kind === "npc"
+        ? `npc:${name}`
+        : name;
     const pinned = state.watchlist.includes(pinKey);
-    if (state.selected.kind === "boss") {
+    if (state.selected.kind === "boss" || state.selected.kind === "npc") {
       el.detailActions.innerHTML = `
         <button type="button" class="t-btn nav-btn ${pinned ? "active" : ""}" id="pinItemBtn">${pinned ? "★ Pinned" : "☆ Pin"}</button>
         <button type="button" class="t-btn nav-btn" id="copyLinkBtn" title="Copy direct link">Link</button>
@@ -384,7 +423,10 @@
         <div class="quick-grid" style="margin-bottom:18px;">${quickHtml}</div>
         <div class="section-head">
           <span class="section-title">Key Bosses (How to Spawn &amp; Drops)</span>
-          <button type="button" class="text-btn" id="viewAllBossesBtn">View all ${BOSSES.length} bosses →</button>
+          <div style="display:flex;align-items:center;gap:12px;">
+            <button type="button" class="text-btn" id="viewAllNpcsBtn">View all ${NPCS.length} NPCs →</button>
+            <button type="button" class="text-btn" id="viewAllBossesBtn">View all ${BOSSES.length} bosses →</button>
+          </div>
         </div>
         <div class="quick-grid">${bossHtml}</div>
       </div>
@@ -477,6 +519,171 @@
 
     el.detailBody.innerHTML = heroHtml + spawnHtml + dropsHtml;
     el.detailBody.scrollTop = 0;
+  }
+
+  // Town NPC detail view
+  function renderNpcDetail(npc) {
+    destroyEmbedGraph();
+    const shop = npcShopMap.get(npc.name) || [];
+    const drops = npcDropsMap.get(npc.name) || [];
+
+    const statChips = [];
+    if (shop.length) {
+      statChips.push(`<div class="hero-stat"><span class="hero-stat-lbl">Shop Stock</span><span class="hero-stat-val def">${shop.length} items</span></div>`);
+    }
+    if (npc.prefs?.biome?.love?.length) {
+      statChips.push(`<div class="hero-stat"><span class="hero-stat-lbl">Loves Biome</span><span class="hero-stat-val tool">${esc(npc.prefs.biome.love.join(", "))}</span></div>`);
+    } else if (npc.prefs?.biome?.like?.length) {
+      statChips.push(`<div class="hero-stat"><span class="hero-stat-lbl">Likes Biome</span><span class="hero-stat-val tool">${esc(npc.prefs.biome.like.join(", "))}</span></div>`);
+    }
+
+    const heroHtml = `
+      <div class="hero">
+        <div class="hero-sprite npc-sprite">${spriteHtml(npc, npc.name, true)}</div>
+        <div class="hero-info">
+          <div class="hero-title-row">
+            <h1 class="hero-name" style="color:var(--npc);">${esc(npc.name)}</h1>
+            <span class="tag-badge npc">${esc(npc.tier)} NPC</span>
+            ${npc.hm ? '<span class="tag-badge hm">Hardmode</span>' : '<span class="tag-badge">Pre-HM</span>'}
+          </div>
+          ${statChips.length ? `<div class="hero-stats">${statChips.join("")}</div>` : ""}
+        </div>
+      </div>
+    `;
+
+    const unlockHtml = `
+      <div class="section">
+        <div class="section-head"><span class="section-title">How to Unlock &amp; Role</span></div>
+        <div class="card overview-card">
+          <p class="overview-lead">${esc(npc.role)}.</p>
+          <ul class="spawn-list">${(npc.unlock || []).map((u) => `<li>${highlightNumbersHtml(u)}</li>`).join("")}</ul>
+          ${
+            npc.services?.length
+              ? `<div style="margin-top:10px;"><div class="cond-lbl" style="margin-bottom:5px;">Services &amp; Highlights</div><div class="fx-list">${npc.services.map((s) => `<div class="fx-row">${highlightNumbersHtml(s)}</div>`).join("")}</div></div>`
+              : ""
+          }
+        </div>
+      </div>
+    `;
+
+    let prefsHtml = "";
+    if (npc.prefs) {
+      const renderPrefRows = (group, isNpc) => {
+        const tiers = [
+          ["love", "Loves", group.love || []],
+          ["like", "Likes", group.like || []],
+          ["dislike", "Dislikes", group.dislike || []],
+          ["hate", "Hates", group.hate || []],
+        ];
+        const rows = tiers
+          .filter(([, , list]) => list.length)
+          .map(([, label, list], _i) => {
+            const cls = label === "Loves" ? "love" : label === "Likes" ? "like" : label === "Dislikes" ? "dislike" : "hate";
+            const chips = list
+              .map((val) => {
+                if (isNpc && (npcByName.has(val) || npcByLower.has(val.toLowerCase()))) {
+                  return `<button type="button" class="ov-inline-chip" data-npc="${esc(val)}">${esc(val)}</button>`;
+                }
+                return `<span class="ov-inline-chip">${esc(val)}</span>`;
+              })
+              .join("");
+            return `<div class="pref-row"><span class="pref-tier ${cls}">${label}</span>${chips}</div>`;
+          })
+          .join("");
+        return rows || '<div class="empty-note" style="padding:4px 0;">No specific preferences.</div>';
+      };
+
+      prefsHtml = `
+        <div class="section">
+          <div class="section-head"><span class="section-title">Happiness &amp; Pylon Preferences</span></div>
+          <div class="card">
+            <div class="pref-grid">
+              <div class="pref-box">
+                <div class="cond-lbl">Biomes</div>
+                ${renderPrefRows(npc.prefs.biome || {}, false)}
+              </div>
+              <div class="pref-box">
+                <div class="cond-lbl">Neighbors (within 25 tiles)</div>
+                ${renderPrefRows(npc.prefs.npc || {}, true)}
+              </div>
+            </div>
+            ${npc.bestSetup ? `<div class="best-setup-box"><strong>Best Setup:</strong> ${highlightNumbersHtml(npc.bestSetup)}</div>` : ""}
+          </div>
+        </div>
+      `;
+    } else if (npc.bestSetup) {
+      prefsHtml = `
+        <div class="section">
+          <div class="section-head"><span class="section-title">Housing &amp; Notes</span></div>
+          <div class="card"><div class="best-setup-box" style="margin-top:0;"><strong>Tip:</strong> ${highlightNumbersHtml(npc.bestSetup)}</div></div>
+        </div>
+      `;
+    }
+
+    const renderShopRows = (list, filterText) => {
+      const f = filterText.trim().toLowerCase();
+      const shown = f ? list.filter((e) => e.item.name.toLowerCase().includes(f)) : list;
+      if (!shown.length) return '<div class="empty-note">No matching shop items.</div>';
+      return shown
+        .map(
+          (e) => `
+          <button type="button" class="used-card" data-open="${esc(e.item.name)}">
+            <span class="sprite-box">${spriteHtml(e.item)}</span>
+            <span class="row-main">
+              <div class="row-title ${rarityClass(e.item.r)}">${esc(e.item.name)}</div>
+              <div class="used-meta">${e.cost ? formatCoinsHtml(e.cost) : "—"}</div>
+            </span>
+            ${primaryStatChip(e.item)}
+          </button>
+        `
+        )
+        .join("");
+    };
+
+    const shopHtml = shop.length
+      ? `
+        <div class="section">
+          <div class="section-head">
+            <span class="section-title">Shop Inventory (${shop.length})</span>
+            ${shop.length > 12 ? '<div class="used-controls"><input type="search" id="npcShopFilterInput" class="used-filter" placeholder="Filter shop items..."></div>' : ""}
+          </div>
+          <div class="used-grid" id="npcShopGrid">${renderShopRows(shop, "")}</div>
+        </div>
+      `
+      : "";
+
+    const dropsHtml = drops.length
+      ? `
+        <div class="section">
+          <div class="section-head"><span class="section-title">NPC Drops (${drops.length})</span></div>
+          <div class="card">
+            <table class="data-table"><thead><tr><th>Item</th><th>Stat</th><th>Rate</th><th>Qty</th></tr></thead><tbody>
+              ${drops
+                .map(
+                  (d) => `<tr>
+                  <td><button type="button" class="tree-link ${rarityClass(d.item.r)}" data-open="${esc(d.item.name)}"><span class="sprite-box">${spriteHtml(d.item)}</span><span>${esc(d.item.name)}</span></button>${d.note ? `<span class="note-inline">${esc(d.note)}</span>` : ""}</td>
+                  <td>${primaryStatChip(d.item) || "—"}</td>
+                  <td class="rate-cell">${esc(d.rate)}</td>
+                  <td>${esc(d.qty)}</td>
+                </tr>`
+                )
+                .join("")}
+            </tbody></table>
+          </div>
+        </div>
+      `
+      : "";
+
+    el.detailBody.innerHTML = heroHtml + unlockHtml + prefsHtml + shopHtml + dropsHtml;
+    el.detailBody.scrollTop = 0;
+
+    const shopFilterInput = document.getElementById("npcShopFilterInput");
+    if (shopFilterInput) {
+      shopFilterInput.addEventListener("input", (e) => {
+        const grid = document.getElementById("npcShopGrid");
+        if (grid) grid.innerHTML = renderShopRows(shop, e.target.value);
+      });
+    }
   }
 
   // Item detail view helpers
@@ -646,8 +853,14 @@
 
     const getParts = [];
     if (item.buy) {
-      const npcs = item.buy.npcs?.length ? item.buy.npcs.join(" / ") : "NPC Vendor";
-      getParts.push(`<span>Buy: <strong>${esc(npcs)}</strong>${item.buy.cost ? ` (${formatCoinsHtml(item.buy.cost)})` : ""}</span>`);
+      const npcChips = (item.buy.npcs?.length ? item.buy.npcs : ["NPC Vendor"])
+        .map((n) =>
+          npcByName.has(n) || npcByLower.has(n.toLowerCase())
+            ? `<button type="button" class="ov-inline-chip" data-npc="${esc(n)}"><span style="color:var(--npc);">${esc(n)}</span></button>`
+            : `<strong>${esc(n)}</strong>`
+        )
+        .join("");
+      getParts.push(`<span>Buy:</span>${npcChips}${item.buy.cost ? `<span>(${formatCoinsHtml(item.buy.cost)})</span>` : ""}`);
     }
     if (item.drops?.length) {
       const dropHtml = item.drops.slice(0, 3).map((d) => {
@@ -897,7 +1110,13 @@
             <div class="card-title">Buy from NPC</div>
             ${item.buy.cost ? `<span class="coin-str">${formatCoinsHtml(item.buy.cost)}</span>` : ""}
           </div>
-          <div class="npc-chips">${npcs.map((n) => `<span class="npc-chip">${esc(n)}</span>`).join("")}</div>
+          <div class="npc-chips">${npcs
+            .map((n) =>
+              npcByName.has(n) || npcByLower.has(n.toLowerCase())
+                ? `<button type="button" class="npc-chip" data-npc="${esc(n)}">${esc(n)}</button>`
+                : `<span class="npc-chip">${esc(n)}</span>`
+            )
+            .join("")}</div>
         </div>
       `);
     }
@@ -1219,6 +1438,12 @@
       const gotoGraph = e.target.closest("[data-goto-graph]");
       if (gotoGraph) { TD.setView("graph", { itemName: gotoGraph.dataset.gotoGraph }); return; }
 
+      if (e.target.closest("#viewAllNpcsBtn")) {
+        state.cat = "npcs";
+        initFilterPills();
+        applyFilters();
+        return;
+      }
       if (e.target.closest("#viewAllBossesBtn")) {
         state.cat = "bosses";
         initFilterPills();
@@ -1235,6 +1460,8 @@
       if (grp) { openGroupModal(grp.dataset.group); return; }
       const bossBtn = e.target.closest("[data-boss]");
       if (bossBtn) { selectBoss(bossBtn.dataset.boss); return; }
+      const npcBtn = e.target.closest("[data-npc]");
+      if (npcBtn) { selectNpc(npcBtn.dataset.npc); return; }
       const openBtn = e.target.closest("[data-open]");
       if (openBtn) { selectItem(openBtn.dataset.open); return; }
       const searchBtn = e.target.closest("[data-search]");
@@ -1288,7 +1515,12 @@
       }
       const pinBtn = e.target.closest("#pinItemBtn");
       if (!pinBtn || !state.selected) return;
-      const pinKey = state.selected.kind === "boss" ? `boss:${state.selected.data.name}` : state.selected.data.name;
+      const pinKey =
+        state.selected.kind === "boss"
+          ? `boss:${state.selected.data.name}`
+          : state.selected.kind === "npc"
+          ? `npc:${state.selected.data.name}`
+          : state.selected.data.name;
       const idx = state.watchlist.indexOf(pinKey);
       if (idx >= 0) state.watchlist.splice(idx, 1);
       else state.watchlist.unshift(pinKey);
@@ -1315,7 +1547,7 @@
       el.workspace.classList.remove("mobile-detail");
       el.wikiView.classList.remove("mobile-detail-active");
       if (TD.syncMobileSearchBar) TD.syncMobileSearchBar();
-      if (location.hash.startsWith("#item=") || location.hash.startsWith("#boss=")) {
+      if (location.hash.startsWith("#item=") || location.hash.startsWith("#boss=") || location.hash.startsWith("#npc=")) {
         history.replaceState(null, "", location.pathname + location.search);
       }
     });
@@ -1338,10 +1570,12 @@
     selectEntry,
     selectItem,
     selectBoss,
+    selectNpc,
     updateNavUi,
     updateKbFocus,
     renderLanding,
     renderBossDetail,
+    renderNpcDetail,
     renderDetail,
     initFilterPills,
     initWiki,

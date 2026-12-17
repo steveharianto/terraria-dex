@@ -9,6 +9,7 @@
     ICONIC_ITEMS,
     byName,
     usedIn,
+    npcShopMap,
     state,
     el,
     saveJson,
@@ -120,7 +121,7 @@
     if (spotState.idx >= entries.length) spotState.idx = 0;
 
     if (!entries.length) {
-      el.spotList.innerHTML = '<div class="empty-note">No matches. Try <code>@anvil</code>, <code>@"mythril anvil"</code>, <code>#melee</code>, or <code>!plantera</code>.</div>';
+      el.spotList.innerHTML = '<div class="empty-note">No matches. Try <code>@anvil</code>, <code>@"mythril anvil"</code>, <code>#melee</code>, <code>!plantera</code>, or <code>$goblin</code>.</div>';
       return;
     }
 
@@ -149,6 +150,25 @@
                   ${b.hp ? `<span class="stat-chip boss-hp">${esc(b.hp.split(" / ")[0])} HP</span>` : ""}
                 </div>
                 <div class="spot-row-line">${esc(b.shortSpawn)}</div>
+              </span>
+            </button>
+          `;
+        }
+        if (entry.kind === "npc") {
+          const n = entry.data;
+          const shopCount = (npcShopMap.get(n.name) || []).length;
+          return `
+            <button type="button" role="option" aria-selected="${isAct}" class="spot-row${active}" data-sidx="${i}">
+              <span class="sprite-box">${spriteHtml(n)}</span>
+              <span class="row-main">
+                <div class="spot-row-head">
+                  <span class="row-title" style="display:flex;align-items:center;gap:6px;">
+                    <span>${esc(n.name)}</span>
+                    <span class="npc-pill">${esc(n.tier)}</span>
+                  </span>
+                  ${shopCount ? `<span class="stat-chip npc-shop">${shopCount} sold</span>` : '<span class="stat-chip npc-shop">NPC</span>'}
+                </div>
+                <div class="spot-row-line">${esc(n.shortUnlock)}</div>
               </span>
             </button>
           `;
@@ -203,6 +223,34 @@
             : ""
         }
         <button type="button" class="t-btn active" data-sopen="1" style="justify-content:center;">Open Full Boss Page (Enter)</button>
+      `;
+      return;
+    }
+
+    if (entry.kind === "npc") {
+      const n = entry.data;
+      const shop = npcShopMap.get(n.name) || [];
+      el.spotPreview.innerHTML = `
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="hero-sprite npc-sprite" style="width:48px;height:48px;">${spriteHtml(n, n.name, true)}</div>
+          <div>
+            <div style="font-size:16px;font-weight:800;color:var(--npc);text-shadow:var(--outline);">${esc(n.name)}</div>
+            <div style="font-size:12px;color:var(--muted);">${esc(n.tier)} · ${esc(n.role)}</div>
+          </div>
+        </div>
+        <div style="font-size:13px;">${esc(n.shortUnlock)}</div>
+        ${n.bestSetup ? `<div class="best-setup-box" style="margin-top:0;"><strong>Best setup:</strong> ${esc(n.bestSetup)}</div>` : ""}
+        ${
+          shop.length
+            ? `<div>
+                <div class="cond-lbl" style="margin-bottom:4px;">Top Shop Items (${shop.length})</div>
+                <div style="display:flex;flex-wrap:wrap;gap:4px;">
+                  ${shop.slice(0, 6).map((s) => `<button type="button" class="spot-drill-chip" data-sdrill="${esc(s.item.name)}">${esc(s.item.name)}</button>`).join("")}
+                </div>
+              </div>`
+            : ""
+        }
+        <button type="button" class="t-btn active" data-sopen="1" style="justify-content:center;">Open Full NPC Page (Enter)</button>
       `;
       return;
     }
@@ -287,7 +335,7 @@
       const chip = e.target.closest("[data-op]");
       if (!chip) return;
       const op = chip.dataset.op;
-      el.spotInput.value = op === "!" ? "!" : `${op} `;
+      el.spotInput.value = op === "!" || op === "$" ? op : `${op} `;
       spotState.idx = 0;
       renderSpotlight();
       el.spotInput.focus();

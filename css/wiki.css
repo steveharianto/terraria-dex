@@ -47,6 +47,11 @@
   background: var(--boss-bg);
   border-color: var(--boss-bd);
 }
+.cat-pill[data-cat="npcs"].active {
+  color: var(--npc);
+  background: var(--npc-bg);
+  border-color: var(--npc-bd);
+}
 
 .filter-controls {
   display: flex;
@@ -268,6 +273,7 @@
 .stat-chip.tool { color: var(--green); }
 .stat-chip.heal { color: var(--red); }
 .stat-chip.boss-hp { color: var(--boss); }
+.stat-chip.npc-shop { color: var(--npc); }
 
 /* Right Pane */
 .detail-pane {
@@ -448,6 +454,9 @@
   max-width: 58px;
   max-height: 58px;
 }
+.hero-sprite.npc-sprite {
+  border-color: var(--npc);
+}
 
 .hero-info {
   flex: 1;
@@ -485,6 +494,11 @@
   color: var(--boss);
   background: var(--boss-bg);
   border-color: var(--boss-bd);
+}
+.tag-badge.npc {
+  color: var(--npc);
+  background: var(--npc-bg);
+  border-color: var(--npc-bd);
 }
 
 .hero-stats {
@@ -895,12 +909,21 @@
 
 .npc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .npc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 4px 10px;
   border-radius: 6px;
   background: var(--slot);
   border: 2px solid var(--border);
   font-weight: 700;
   font-size: 13px;
+  color: var(--npc);
+}
+button.npc-chip:hover {
+  border-color: var(--gold);
+  background: var(--slot-hover);
+  color: var(--gold);
 }
 
 .coin-str {
@@ -963,6 +986,65 @@
   padding: 2px 6px;
   border-radius: 4px;
   flex-shrink: 0;
+}
+.npc-pill {
+  font: 700 10px/1 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--npc);
+  background: var(--npc-bg);
+  border: 1px solid var(--npc-bd);
+  padding: 2px 6px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+/* NPC Happiness & Best Setup */
+.pref-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+}
+.pref-box {
+  background: rgba(17, 24, 58, 0.85);
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.pref-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 12.5px;
+}
+.pref-tier {
+  font: 700 10px/1 var(--mono);
+  text-transform: uppercase;
+  padding: 3px 6px;
+  border-radius: 4px;
+  min-width: 58px;
+  text-align: center;
+}
+.pref-tier.love { color: #f472b6; background: rgba(244, 114, 182, 0.16); border: 1px solid rgba(244, 114, 182, 0.45); }
+.pref-tier.like { color: var(--green); background: rgba(134, 239, 172, 0.14); border: 1px solid rgba(134, 239, 172, 0.40); }
+.pref-tier.dislike { color: var(--orange); background: rgba(253, 186, 116, 0.14); border: 1px solid rgba(253, 186, 116, 0.40); }
+.pref-tier.hate { color: var(--red); background: rgba(252, 165, 165, 0.14); border: 1px solid rgba(252, 165, 165, 0.45); }
+
+.best-setup-box {
+  margin-top: 10px;
+  padding: 8px 11px;
+  border-radius: 7px;
+  background: rgba(20, 184, 166, 0.14);
+  border: 1.5px solid var(--npc-bd);
+  font-size: 12.5px;
+  color: #fff;
+}
+.best-setup-box strong {
+  color: var(--npc);
 }
 
 .cond-grid {
