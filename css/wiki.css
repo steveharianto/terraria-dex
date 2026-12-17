@@ -57,6 +57,11 @@
   background: var(--event-bg);
   border-color: var(--event-bd);
 }
+.cat-pill[data-cat="buffs"].active {
+  color: var(--buff);
+  background: var(--buff-bg);
+  border-color: var(--buff-bd);
+}
 
 .filter-controls {
   display: flex;
@@ -466,6 +471,12 @@
 .hero-sprite.event-sprite {
   border-color: var(--event);
 }
+.hero-sprite.buff-sprite {
+  border-color: var(--buff);
+}
+.hero-sprite.debuff-sprite {
+  border-color: var(--debuff);
+}
 
 .hero-info {
   flex: 1;
@@ -514,6 +525,16 @@
   background: var(--event-bg);
   border-color: var(--event-bd);
 }
+.tag-badge.buff {
+  color: var(--buff);
+  background: var(--buff-bg);
+  border-color: var(--buff-bd);
+}
+.tag-badge.debuff {
+  color: var(--debuff);
+  background: var(--debuff-bg);
+  border-color: var(--debuff-bd);
+}
 
 .hero-stats {
   display: flex;
@@ -548,6 +569,22 @@
 .hero-stat-val.tool { color: var(--green); }
 .hero-stat-val.hp { color: var(--red); }
 .hero-stat-val.mp { color: #93c5fd; }
+.hero-stat-link {
+  font: 700 13px/1 var(--mono);
+  color: var(--buff);
+  text-shadow: var(--outline);
+  text-decoration: underline;
+  text-decoration-color: rgba(134, 239, 172, 0.45);
+  text-underline-offset: 2px;
+}
+.hero-stat-link.debuff {
+  color: var(--debuff);
+  text-decoration-color: rgba(251, 146, 60, 0.45);
+}
+.hero-stat-link:hover {
+  color: var(--gold);
+  text-decoration-color: var(--gold);
+}
 
 /* Sections & Terraria Cards */
 .section {
@@ -1022,6 +1059,27 @@ button.npc-chip:hover {
   padding: 2px 6px;
   border-radius: 4px;
   flex-shrink: 0;
+}
+.buff-pill {
+  font: 700 10px/1 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--buff);
+  background: var(--buff-bg);
+  border: 1px solid var(--buff-bd);
+  padding: 2px 6px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+.buff-pill.debuff {
+  color: var(--debuff);
+  background: var(--debuff-bg);
+  border-color: var(--debuff-bd);
+}
+.buff-pill.flask {
+  color: var(--gold);
+  background: rgba(250, 204, 21, 0.16);
+  border-color: rgba(250, 204, 21, 0.50);
 }
 
 /* NPC Happiness & Best Setup */

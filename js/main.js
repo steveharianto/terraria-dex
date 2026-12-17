@@ -16,6 +16,8 @@
     npcByLower,
     eventByName,
     eventByLower,
+    buffByName,
+    buffByLower,
     state,
     el,
     resolveItemByName,
@@ -38,6 +40,7 @@
     selectBoss,
     selectNpc,
     selectEvent,
+    selectBuff,
     openModifiersPage,
     updateNavUi,
     updateKbFocus,
@@ -109,6 +112,8 @@
               ? "#npc="
               : state.selected.kind === "event"
               ? "#event="
+              : state.selected.kind === "buff"
+              ? "#buff="
               : "#item=";
           history.replaceState(null, "", `${pfx}${encodeURIComponent(state.selected.data.name)}`);
         }
@@ -175,6 +180,14 @@
       const name = safeDecode(me[1]);
       if (eventByName.has(name) || eventByLower.has(name.toLowerCase())) {
         selectEvent(name, { skipHash: true, fromHistory });
+        return;
+      }
+    }
+    const mbf = h.match(/buff=([^&]+)/);
+    if (mbf) {
+      const name = safeDecode(mbf[1]);
+      if (buffByName.has(name) || buffByLower.has(name.toLowerCase())) {
+        selectBuff(name, { skipHash: true, fromHistory });
         return;
       }
     }
@@ -256,6 +269,15 @@
       if (eventBtn) {
         setView("wiki", { skipHash: true });
         selectEvent(eventBtn.dataset.event);
+        el.watchlistDrawer.classList.add("hidden");
+        el.watchlistBtn.setAttribute("aria-expanded", "false");
+        TD.syncDrawerBackdrop();
+        return;
+      }
+      const buffBtn = e.target.closest("[data-buff]");
+      if (buffBtn) {
+        setView("wiki", { skipHash: true });
+        selectBuff(buffBtn.dataset.buff);
         el.watchlistDrawer.classList.add("hidden");
         el.watchlistBtn.setAttribute("aria-expanded", "false");
         TD.syncDrawerBackdrop();

@@ -16,6 +16,7 @@
     EVENTS,
     BEST_MODIFIERS,
     MODIFIERS,
+    BUFFS,
     ARMOR_SETS,
     ANY_GROUPS,
     byName,
@@ -35,6 +36,9 @@
     bossToEvent,
     eventDropsMap,
     findEventForEnv,
+    buffByName,
+    buffByLower,
+    buffSourcesMap,
     state,
     el,
     resolveItemByName,
@@ -121,7 +125,8 @@
       parsed.npcOnly ||
       state.cat === "npcs" ||
       parsed.eventOnly ||
-      state.cat === "events"
+      state.cat === "events" ||
+      state.cat === "buffs"
     ) {
       results.sort((a, b) => {
         if (state.sort === "name") return a.data.name.localeCompare(b.data.name);
@@ -168,12 +173,15 @@
     const isBoss = state.cat === "bosses" || state.query.trim().startsWith("!");
     const isNpc = state.cat === "npcs" || state.query.trim().startsWith("$");
     const isEvent = state.cat === "events" || state.query.trim().startsWith("~");
+    const isBuff = state.cat === "buffs";
     const unit = isBoss
       ? (total === 1 ? "boss" : "bosses")
       : isNpc
       ? (total === 1 ? "NPC" : "NPCs")
       : isEvent
       ? (total === 1 ? "event" : "events")
+      : isBuff
+      ? (total === 1 ? "buff / debuff" : "buffs & debuffs")
       : (total === 1 ? "item" : "items");
     el.resultCount.textContent = `${total.toLocaleString()} ${unit}`;
 
@@ -252,6 +260,21 @@
           </span>
           ${lootCount ? `<span class="stat-chip event-drops">${lootCount} drops</span>` : '<span class="stat-chip event-drops">EVENT</span>'}
         `;
+      } else if (entry.kind === "buff") {
+        const bf = entry.data;
+        const srcCount = (buffSourcesMap.get(bf.name) || []).length;
+        const pCls = bf.kind === "Debuff" ? "buff-pill debuff" : bf.kind === "Flask" ? "buff-pill flask" : "buff-pill";
+        btn.innerHTML = `
+          <span class="sprite-box">${spriteHtml(bf, null, false, true)}</span>
+          <span class="row-main">
+            <div class="row-title" style="display:flex;align-items:center;gap:6px;">
+              <span>${esc(bf.name)}</span>
+              <span class="${pCls}">${esc(bf.kind)}</span>
+            </div>
+            <div class="row-sub-text">${esc(bf.shortEffect)}</div>
+          </span>
+          ${srcCount ? `<span class="stat-chip">${srcCount} items</span>` : ""}
+        `;
       } else {
         const item = entry.data;
         const hint = getQuickHint(item.name);
@@ -295,6 +318,10 @@
       data = typeof nameOrObj === "string"
         ? (eventByName.get(nameOrObj) || eventByLower.get(nameOrObj.toLowerCase()))
         : nameOrObj;
+    } else if (kind === "buff") {
+      data = typeof nameOrObj === "string"
+        ? (buffByName.get(nameOrObj) || buffByLower.get(nameOrObj.toLowerCase()))
+        : nameOrObj;
     } else {
       data = typeof nameOrObj === "string" ? resolveItemByName(nameOrObj) : nameOrObj;
       if (!data && typeof nameOrObj === "string" && ANY_GROUPS[nameOrObj]) {
@@ -328,6 +355,8 @@
           ? "#npc="
           : kind === "event"
           ? "#event="
+          : kind === "buff"
+          ? "#buff="
           : "#item=";
       const nextHash = `${prefix}${encodeURIComponent(data.name)}`;
       if (location.hash !== nextHash) {
@@ -346,6 +375,7 @@
     if (kind === "boss") renderBossDetail(data);
     else if (kind === "npc") renderNpcDetail(data);
     else if (kind === "event") renderEventDetail(data);
+    else if (kind === "buff") renderBuffDetail(data);
     else renderDetail();
     syncSelectedRowClass();
     if (TD.updatePageTitle) TD.updatePageTitle();
@@ -365,6 +395,10 @@
 
   function selectEvent(nameOrEvent, opts = {}) {
     selectEntry("event", nameOrEvent, opts);
+  }
+
+  function selectBuff(nameOrBuff, opts = {}) {
+    selectEntry("buff", nameOrBuff, opts);
   }
 
   function openModifiersPage(opts = {}) {
@@ -452,9 +486,16 @@
         ? `npc:${name}`
         : state.selected.kind === "event"
         ? `event:${name}`
+        : state.selected.kind === "buff"
+        ? `buff:${name}`
         : name;
     const pinned = state.watchlist.includes(pinKey);
-    if (state.selected.kind === "boss" || state.selected.kind === "npc" || state.selected.kind === "event") {
+    if (
+      state.selected.kind === "boss" ||
+      state.selected.kind === "npc" ||
+      state.selected.kind === "event" ||
+      state.selected.kind === "buff"
+    ) {
       el.detailActions.innerHTML = `
         <button type="button" class="t-btn nav-btn ${pinned ? "active" : ""}" id="pinItemBtn">${pinned ? "★ Pinned" : "☆ Pin"}</button>
         <button type="button" class="t-btn nav-btn" id="copyLinkBtn" title="Copy direct link">Link</button>
@@ -1149,6 +1190,108 @@
     }
   }
 
+  // Buff, Debuff & Flask detail view
+  function renderBuffDetail(bf) {
+    destroyEmbedGraph();
+    const sources = buffSourcesMap.get(bf.name) || [];
+    const isDebuff = bf.kind === "Debuff";
+    const isFlask = bf.kind === "Flask";
+    const accentColor = isDebuff ? "var(--debuff)" : isFlask ? "var(--gold)" : "var(--buff)";
+    const badgeCls = isDebuff ? "tag-badge debuff" : "tag-badge buff";
+
+    const heroHtml = `
+      <div class="hero">
+        <div class="hero-sprite ${isDebuff ? "debuff-sprite" : "buff-sprite"}">${spriteHtml(bf, bf.name, true)}</div>
+        <div class="hero-info">
+          <div class="hero-title-row">
+            <h1 class="hero-name" style="color:${accentColor};">${esc(bf.name)}</h1>
+            <span class="${badgeCls}">${esc(bf.kind)}</span>
+            ${bf.hm ? '<span class="tag-badge hm">Hardmode</span>' : '<span class="tag-badge">Pre-HM</span>'}
+          </div>
+          <div class="hero-stats">
+            <div class="hero-stat"><span class="hero-stat-lbl">Duration</span><span class="hero-stat-val">${esc(bf.duration)}</span></div>
+            <div class="hero-stat"><span class="hero-stat-lbl">Item Sources</span><span class="hero-stat-val def">${sources.length}</span></div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const effectHtml = `
+      <div class="section">
+        <div class="section-head"><span class="section-title">Exact Effect &amp; Mechanics</span></div>
+        <div class="card overview-card">
+          <p class="overview-lead">${highlightNumbersHtml(bf.effect)}</p>
+          <div class="overview-grid">
+            <div class="ov-row"><div class="ov-lbl">Quick Summary</div><div class="ov-val">${highlightNumbersHtml(bf.shortEffect)}</div></div>
+            <div class="ov-row"><div class="ov-lbl">Duration</div><div class="ov-val">${highlightNumbersHtml(bf.duration)}</div></div>
+            ${bf.stacking ? `<div class="ov-row"><div class="ov-lbl">Stacking / Notes</div><div class="ov-val">${highlightNumbersHtml(bf.stacking)}</div></div>` : ""}
+          </div>
+        </div>
+      </div>
+    `;
+
+    const immunities = (bf.bossImmunities || []).filter((bn) => bossByName.has(bn));
+    const immHtml = immunities.length
+      ? `
+        <div class="section">
+          <div class="section-head"><span class="section-title">Notable Boss Immunities (${immunities.length})</span></div>
+          <div class="card">
+            <div class="npc-chips">
+              ${immunities
+                .map((bn) => `<button type="button" class="ov-inline-chip" data-boss="${esc(bn)}"><span>${esc(bn)}</span><span class="boss-pill">IMMUNE</span></button>`)
+                .join("")}
+            </div>
+          </div>
+        </div>
+      `
+      : "";
+
+    const renderSourceCards = (list, fText) => {
+      const f = fText.trim().toLowerCase();
+      const shown = f ? list.filter((it) => it.name.toLowerCase().includes(f)) : list;
+      if (!shown.length) return '<div class="empty-note">No matching source items.</div>';
+      return shown
+        .map(
+          (it) => `
+          <button type="button" class="used-card" data-open="${esc(it.name)}">
+            <span class="sprite-box">${spriteHtml(it)}</span>
+            <span class="row-main">
+              <div class="row-title ${rarityClass(it.r)}">${esc(it.name)}</div>
+              <div class="used-meta">${esc(getQuickHint(it.name) || it.cat)}</div>
+            </span>
+            ${primaryStatChip(it)}
+          </button>
+        `
+        )
+        .join("");
+    };
+
+    const sourcesHtml = `
+      <div class="section">
+        <div class="section-head">
+          <span class="section-title">Items That ${isDebuff ? "Inflict" : "Grant"} ${esc(bf.name)} (${sources.length})</span>
+          ${sources.length > 12 ? '<div class="used-controls"><input type="search" id="buffSrcFilterInput" class="used-filter" placeholder="Filter items..."></div>' : ""}
+        </div>
+        ${
+          sources.length
+            ? `<div class="used-grid" id="buffSrcGrid">${renderSourceCards(sources, "")}</div>`
+            : '<div class="card"><div class="empty-note">Applied by world mechanics or enemies.</div></div>'
+        }
+      </div>
+    `;
+
+    el.detailBody.innerHTML = heroHtml + effectHtml + immHtml + sourcesHtml;
+    el.detailBody.scrollTop = 0;
+
+    const srcFilter = document.getElementById("buffSrcFilterInput");
+    if (srcFilter) {
+      srcFilter.addEventListener("input", (e) => {
+        const grid = document.getElementById("buffSrcGrid");
+        if (grid) grid.innerHTML = renderSourceCards(sources, e.target.value);
+      });
+    }
+  }
+
   // Item detail view helpers
   function describeItemRole(item) {
     const tier = item.hm ? "Hardmode" : "Pre-HM";
@@ -1422,8 +1565,28 @@
       if (st.hp !== undefined) add("Heals HP", `+${st.hp}`, "hp");
       if (st.mp !== undefined) add("Restores Mana", `+${st.mp}`, "mp");
       if (st.bait) add("Bait Power", st.bait, "tool");
-      if (st.debuffs?.length) add("Inflicts", st.debuffs.join(", "));
-      if (st.buffs?.length) add("Buff", st.buffs.join(", "));
+      if (st.debuffs?.length) {
+        const links = st.debuffs
+          .map((d) => {
+            const bObj = buffByName.get(d) || buffByLower.get(d.toLowerCase());
+            return bObj
+              ? `<button type="button" class="hero-stat-link debuff" data-buff="${esc(bObj.name)}">${esc(d)}</button>`
+              : `<span class="hero-stat-val">${esc(d)}</span>`;
+          })
+          .join('<span style="color:var(--dim);">, </span>');
+        chips.push(`<div class="hero-stat"><span class="hero-stat-lbl">Inflicts</span><span>${links}</span></div>`);
+      }
+      if (st.buffs?.length) {
+        const links = st.buffs
+          .map((b) => {
+            const bObj = buffByName.get(b) || buffByLower.get(b.toLowerCase());
+            return bObj
+              ? `<button type="button" class="hero-stat-link" data-buff="${esc(bObj.name)}">${esc(b)}</button>`
+              : `<span class="hero-stat-val">${esc(b)}</span>`;
+          })
+          .join('<span style="color:var(--dim);">, </span>');
+        chips.push(`<div class="hero-stat"><span class="hero-stat-lbl">Buff</span><span>${links}</span></div>`);
+      }
     }
     if (item.cat === "armor" && item.set && ARMOR_SETS[item.set]?.def) {
       add("Set Defense", ARMOR_SETS[item.set].def, "def");
@@ -1963,6 +2126,8 @@
       if (npcBtn) { selectNpc(npcBtn.dataset.npc); return; }
       const eventBtn = e.target.closest("[data-event]");
       if (eventBtn) { selectEvent(eventBtn.dataset.event); return; }
+      const buffBtn = e.target.closest("[data-buff]");
+      if (buffBtn) { selectBuff(buffBtn.dataset.buff); return; }
       const openBtn = e.target.closest("[data-open]");
       if (openBtn) { selectItem(openBtn.dataset.open); return; }
       const searchBtn = e.target.closest("[data-search]");
@@ -2023,6 +2188,8 @@
           ? `npc:${state.selected.data.name}`
           : state.selected.kind === "event"
           ? `event:${state.selected.data.name}`
+          : state.selected.kind === "buff"
+          ? `buff:${state.selected.data.name}`
           : state.selected.data.name;
       const idx = state.watchlist.indexOf(pinKey);
       if (idx >= 0) state.watchlist.splice(idx, 1);
@@ -2055,6 +2222,7 @@
         location.hash.startsWith("#boss=") ||
         location.hash.startsWith("#npc=") ||
         location.hash.startsWith("#event=") ||
+        location.hash.startsWith("#buff=") ||
         location.hash.startsWith("#ref=")
       ) {
         history.replaceState(null, "", location.pathname + location.search);
@@ -2081,6 +2249,7 @@
     selectBoss,
     selectNpc,
     selectEvent,
+    selectBuff,
     openModifiersPage,
     updateNavUi,
     updateKbFocus,
@@ -2089,6 +2258,7 @@
     renderNpcDetail,
     renderEventDetail,
     renderModifiersPage,
+    renderBuffDetail,
     renderDetail,
     initFilterPills,
     initWiki,

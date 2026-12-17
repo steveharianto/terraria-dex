@@ -13,6 +13,7 @@
     bossByAlias,
     npcByName,
     eventByName,
+    buffByName,
     state,
     el,
     saveJson,
@@ -362,6 +363,23 @@
                   <span class="row-title" style="display:flex;align-items:center;gap:5px;">
                     <span>${esc(ev.name)}</span>
                     <span class="event-pill">EVENT</span>
+                  </span>
+                </button>
+                <button type="button" class="icon-btn" data-unpin="${esc(key)}" title="Unpin">✕</button>
+              </div>
+            `;
+          }
+          if (key.startsWith("buff:")) {
+            const bf = buffByName.get(key.slice(5));
+            if (!bf) return "";
+            const pCls = bf.kind === "Debuff" ? "buff-pill debuff" : bf.kind === "Flask" ? "buff-pill flask" : "buff-pill";
+            return `
+              <div class="drawer-row">
+                <button type="button" class="drawer-row-btn" data-buff="${esc(bf.name)}">
+                  <span class="sprite-box">${spriteHtml(bf)}</span>
+                  <span class="row-title" style="display:flex;align-items:center;gap:5px;">
+                    <span>${esc(bf.name)}</span>
+                    <span class="${pCls}">${esc(bf.kind)}</span>
                   </span>
                 </button>
                 <button type="button" class="icon-btn" data-unpin="${esc(key)}" title="Unpin">✕</button>

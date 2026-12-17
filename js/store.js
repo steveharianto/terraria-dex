@@ -17,6 +17,7 @@
     ["bosses", "Bosses"],
     ["npcs", "NPCs"],
     ["events", "Events"],
+    ["buffs", "Buffs"],
     ["weapons", "Weapons"],
     ["armor", "Armor"],
     ["accessories", "Accessories"],
@@ -105,6 +106,7 @@
   const EVENTS = DATA.events || [];
   const BEST_MODIFIERS = DATA.bestModifiers || [];
   const MODIFIERS = DATA.modifiers || [];
+  const BUFFS = DATA.buffs || [];
   const ARMOR_SETS = DATA.armorSets || {};
   const ANY_GROUPS = DATA.anyGroups || {};
 
@@ -135,6 +137,11 @@
   const bossToEvent = new Map();
   const eventDropsMap = new Map();
   const eventSearchMeta = new Map();
+
+  const buffByName = new Map();
+  const buffByLower = new Map();
+  const buffSourcesMap = new Map();
+  const buffSearchMeta = new Map();
 
   function resolveItemByName(name) {
     if (!name) return null;
@@ -295,6 +302,38 @@
     return null;
   }
 
+  const buffSourceSeen = new Map();
+  function addBuffSource(buffName, item) {
+    if (!item || !buffSourcesMap.has(buffName)) return;
+    let seen = buffSourceSeen.get(buffName);
+    if (!seen) {
+      seen = new Set();
+      buffSourceSeen.set(buffName, seen);
+    }
+    if (seen.has(item.id)) return;
+    seen.add(item.id);
+    buffSourcesMap.get(buffName).push(item);
+  }
+
+  for (const b of BUFFS) {
+    buffByName.set(b.name, b);
+    buffByLower.set(b.name.toLowerCase(), b);
+    buffSourcesMap.set(b.name, []);
+    const extra = [
+      b.kind,
+      b.shortEffect,
+      b.effect,
+      b.duration,
+      b.stacking,
+      ...(b.bossImmunities || []),
+      ...(b.extraItems || []),
+    ];
+    buffSearchMeta.set(b.name, {
+      nameLower: b.name.toLowerCase(),
+      extraLower: extra.join(" ").toLowerCase(),
+    });
+  }
+
   // Pass 2: Single pass over ITEMS for name/id, search meta, boss drops, bag loot & usedIn
   const usedInSeen = new Map();
   function addUsedIn(targetKey, entry) {
@@ -414,6 +453,16 @@
     if (item.fx) extra.push(...item.fx);
     if (item.set) extra.push(item.set);
     if (item.src) extra.push(...item.src);
+    if (item.st) {
+      for (const bn of item.st.buffs || []) {
+        const bObj = buffByName.get(bn) || buffByLower.get(bn.toLowerCase());
+        if (bObj) addBuffSource(bObj.name, item);
+      }
+      for (const dn of item.st.debuffs || []) {
+        const dObj = buffByName.get(dn) || buffByLower.get(dn.toLowerCase());
+        if (dObj) addBuffSource(dObj.name, item);
+      }
+    }
 
     searchMeta.set(item.id, {
       nameLower,
@@ -464,6 +513,15 @@
     }
     eventDropsMap.get(ev.name).sort(
       (a, b) => (raritySortRank(b.item.r) - raritySortRank(a.item.r)) || a.item.name.localeCompare(b.item.name)
+    );
+  }
+  for (const b of BUFFS) {
+    for (const itemName of b.extraItems || []) {
+      const it = byName.get(itemName);
+      if (it) addBuffSource(b.name, it);
+    }
+    buffSourcesMap.get(b.name).sort(
+      (a, b2) => (raritySortRank(b2.r) - raritySortRank(a.r)) || a.name.localeCompare(b2.name)
     );
   }
   for (const list of usedIn.values()) {
@@ -544,6 +602,8 @@
                 ? npcByName.has(n.slice(4))
                 : n.startsWith("event:")
                 ? eventByName.has(n.slice(6))
+                : n.startsWith("buff:")
+                ? buffByName.has(n.slice(5))
                 : byName.has(n))
           )
         : []
@@ -815,6 +875,17 @@
       return { parsed, results };
     }
 
+    if (cat === "buffs") {
+      for (const b of BUFFS) {
+        if (prog === "pre" && b.hm) continue;
+        if (prog === "hm" && !b.hm) continue;
+        const s = scoreMeta(buffSearchMeta.get(b.name), parsed.text);
+        if (s <= 0) continue;
+        results.push({ kind: "buff", data: b, score: s });
+      }
+      return { parsed, results };
+    }
+
     const hasOps = parsed.stations.length > 0 || parsed.classes.length > 0;
     if (cat === "all" && src === "any" && !hasOps && parsed.text) {
       for (const b of BOSSES) {
@@ -834,6 +905,12 @@
         if (prog === "hm" && !ev.hm) continue;
         const s = scoreMeta(eventSearchMeta.get(ev.name), parsed.text);
         if (s >= 260) results.push({ kind: "event", data: ev, score: s + 35 });
+      }
+      for (const bf of BUFFS) {
+        if (prog === "pre" && bf.hm) continue;
+        if (prog === "hm" && !bf.hm) continue;
+        const s = scoreMeta(buffSearchMeta.get(bf.name), parsed.text);
+        if (s >= 320) results.push({ kind: "buff", data: bf, score: s + 20 });
       }
     }
 
@@ -958,6 +1035,7 @@
     EVENTS,
     BEST_MODIFIERS,
     MODIFIERS,
+    BUFFS,
     ARMOR_SETS,
     ANY_GROUPS,
     // Indexes
@@ -985,6 +1063,10 @@
     eventDropsMap,
     eventSearchMeta,
     findEventForEnv,
+    buffByName,
+    buffByLower,
+    buffSourcesMap,
+    buffSearchMeta,
     // State & DOM
     state,
     el,

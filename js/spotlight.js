@@ -11,6 +11,7 @@
     usedIn,
     npcShopMap,
     eventDropsMap,
+    buffSourcesMap,
     state,
     el,
     saveJson,
@@ -228,6 +229,26 @@
             </button>
           `;
         }
+        if (entry.kind === "buff") {
+          const bf = entry.data;
+          const srcCount = (buffSourcesMap.get(bf.name) || []).length;
+          const pCls = bf.kind === "Debuff" ? "buff-pill debuff" : bf.kind === "Flask" ? "buff-pill flask" : "buff-pill";
+          return `
+            <button type="button" role="option" aria-selected="${isAct}" class="spot-row${active}" data-sidx="${i}">
+              <span class="sprite-box">${spriteHtml(bf)}</span>
+              <span class="row-main">
+                <div class="spot-row-head">
+                  <span class="row-title" style="display:flex;align-items:center;gap:6px;">
+                    <span>${esc(bf.name)}</span>
+                    <span class="${pCls}">${esc(bf.kind)}</span>
+                  </span>
+                  ${srcCount ? `<span class="stat-chip">${srcCount} items</span>` : ""}
+                </div>
+                <div class="spot-row-line">${esc(bf.shortEffect)}</div>
+              </span>
+            </button>
+          `;
+        }
         const it = entry.data;
         const rec = pickPrimaryRecipe(it);
         const ingChips = rec
@@ -368,6 +389,34 @@
             : ""
         }
         <button type="button" class="t-btn active" data-sopen="1" style="justify-content:center;">Open Full Event Page (Enter)</button>
+      `;
+      return;
+    }
+
+    if (entry.kind === "buff") {
+      const bf = entry.data;
+      const srcs = buffSourcesMap.get(bf.name) || [];
+      const isDebuff = bf.kind === "Debuff";
+      el.spotPreview.innerHTML = `
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="hero-sprite ${isDebuff ? "debuff-sprite" : "buff-sprite"}" style="width:48px;height:48px;">${spriteHtml(bf, bf.name, true)}</div>
+          <div>
+            <div style="font-size:16px;font-weight:800;color:${isDebuff ? "var(--debuff)" : "var(--buff)"};text-shadow:var(--outline);">${esc(bf.name)}</div>
+            <div style="font-size:12px;color:var(--muted);">${esc(bf.kind)} · ${esc(bf.duration)}</div>
+          </div>
+        </div>
+        <div style="font-size:13px;">${esc(bf.effect)}</div>
+        ${
+          srcs.length
+            ? `<div>
+                <div class="cond-lbl" style="margin-bottom:4px;">Sources (${srcs.length})</div>
+                <div style="display:flex;flex-wrap:wrap;gap:4px;">
+                  ${srcs.slice(0, 6).map((it) => `<button type="button" class="spot-drill-chip" data-sdrill="${esc(it.name)}">${esc(it.name)}</button>`).join("")}
+                </div>
+              </div>`
+            : ""
+        }
+        <button type="button" class="t-btn active" data-sopen="1" style="justify-content:center;">Open Full ${esc(bf.kind)} Page (Enter)</button>
       `;
       return;
     }
