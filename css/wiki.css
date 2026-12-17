@@ -1129,6 +1129,16 @@ button.npc-chip:hover {
   border-radius: 4px;
   flex-shrink: 0;
 }
+.enemy-pill.critter {
+  color: var(--npc);
+  background: var(--npc-bg);
+  border-color: var(--npc-bd);
+}
+.enemy-pill.miniboss {
+  color: var(--boss);
+  background: var(--boss-bg);
+  border-color: var(--boss-bd);
+}
 
 /* NPC Happiness & Best Setup */
 .pref-grid {

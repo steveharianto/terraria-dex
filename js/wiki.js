@@ -316,16 +316,21 @@
       } else if (entry.kind === "enemy") {
         const en = entry.data;
         const dropCount = (enemyDropsMap.get(en.name) || []).length;
+        const kindLabel = en.kind === "Critter" ? "CRITTER" : en.kind === "Mini-Boss" ? "MINI-BOSS" : en.hm ? "HM" : "PRE-HM";
+        const pillCls = en.kind === "Critter" ? "enemy-pill critter" : en.kind === "Mini-Boss" ? "enemy-pill miniboss" : "enemy-pill";
+        const rightChip = en.kind === "Critter"
+          ? (en.bait ? `<span class="stat-chip tool">${esc(en.bait)} Bait</span>` : '<span class="stat-chip npc-shop">5 HP</span>')
+          : (en.hp ? `<span class="stat-chip dmg">${esc(en.hp.split(" / ")[0])} HP</span>` : `<span class="stat-chip">${dropCount} drops</span>`);
         btn.innerHTML = `
           <span class="sprite-box">${spriteHtml(en, null, false, true)}</span>
           <span class="row-main">
             <div class="row-title" style="display:flex;align-items:center;gap:6px;">
               <span>${esc(en.name)}</span>
-              <span class="enemy-pill">${en.hm ? "HM" : "PRE-HM"}</span>
+              <span class="${pillCls}">${kindLabel}</span>
             </div>
             <div class="row-sub-text">${esc(en.env || "Various")}</div>
           </span>
-          ${en.hp ? `<span class="stat-chip dmg">${esc(en.hp.split(" / ")[0])} HP</span>` : `<span class="stat-chip">${dropCount} drops</span>`}
+          ${rightChip}
         `;
       } else {
         const item = entry.data;
@@ -1762,22 +1767,26 @@
   function renderEnemyDetail(en) {
     destroyEmbedGraph();
     const drops = enemyDropsMap.get(en.name) || [];
+    const isCritter = en.kind === "Critter";
+    const isMiniBoss = en.kind === "Mini-Boss";
     const statChips = [];
     if (en.hp) statChips.push(`<div class="hero-stat"><span class="hero-stat-lbl">HP (Classic/Exp/Mst)</span><span class="hero-stat-val hp">${esc(en.hp)}</span></div>`);
-    if (en.dmg) statChips.push(`<div class="hero-stat"><span class="hero-stat-lbl">Damage</span><span class="hero-stat-val dmg">${esc(en.dmg)}</span></div>`);
-    if (en.def) statChips.push(`<div class="hero-stat"><span class="hero-stat-lbl">Defense</span><span class="hero-stat-val def">${esc(en.def)}</span></div>`);
-    if (en.kb) statChips.push(`<div class="hero-stat"><span class="hero-stat-lbl">KB Resist</span><span class="hero-stat-val">${esc(en.kb)}</span></div>`);
-    if (!statChips.length) {
-      statChips.push(`<div class="hero-stat"><span class="hero-stat-lbl">Known Drops</span><span class="hero-stat-val def">${drops.length}</span></div>`);
-    }
+    if (en.dmg && en.dmg !== "0") statChips.push(`<div class="hero-stat"><span class="hero-stat-lbl">Damage</span><span class="hero-stat-val dmg">${esc(en.dmg)}</span></div>`);
+    if (en.def && en.def !== "0") statChips.push(`<div class="hero-stat"><span class="hero-stat-lbl">Defense</span><span class="hero-stat-val def">${esc(en.def)}</span></div>`);
+    if (en.kb && en.kb !== "0%") statChips.push(`<div class="hero-stat"><span class="hero-stat-lbl">KB Resist</span><span class="hero-stat-val">${esc(en.kb)}</span></div>`);
+    if (en.bait) statChips.push(`<div class="hero-stat"><span class="hero-stat-lbl">Bait Power</span><span class="hero-stat-val tool">${esc(en.bait)}</span></div>`);
+
+    const titleColor = isCritter ? "var(--npc)" : isMiniBoss ? "var(--boss)" : "var(--enemy)";
+    const spriteCls = isCritter ? "hero-sprite npc-sprite" : isMiniBoss ? "hero-sprite boss-sprite" : "hero-sprite enemy-sprite";
+    const tagCls = isCritter ? "tag-badge npc" : isMiniBoss ? "tag-badge boss" : "tag-badge enemy";
 
     const heroHtml = `
       <div class="hero">
-        <div class="hero-sprite enemy-sprite">${spriteHtml(en, en.name, true)}</div>
+        <div class="${spriteCls}">${spriteHtml(en, en.name, true)}</div>
         <div class="hero-info">
           <div class="hero-title-row">
-            <h1 class="hero-name" style="color:var(--enemy);">${esc(en.name)}</h1>
-            <span class="tag-badge enemy">Enemy</span>
+            <h1 class="hero-name" style="color:${titleColor};">${esc(en.name)}</h1>
+            <span class="${tagCls}">${esc(en.kind || "Enemy")}</span>
             ${en.hm ? '<span class="tag-badge hm">Hardmode</span>' : '<span class="tag-badge">Pre-HM</span>'}
           </div>
           <div class="hero-stats">${statChips.join("")}</div>
@@ -1798,21 +1807,29 @@
       ? `<div style="margin-top:10px;"><button type="button" class="ing-row" data-open="${esc(bannerItem.name)}"><span class="ing-left"><span class="sprite-box">${spriteHtml(bannerItem)}</span><span class="ing-name ${rarityClass(bannerItem.r)}">${esc(bannerItem.name)}</span></span><span class="ing-hint">50 kills · +50% DMG / -25% DMG taken vs ${esc(en.name)}</span></button></div>`
       : "";
 
+    const critterItemObj = en.critterItem ? byName.get(en.critterItem) : null;
+    const critterRowHtml = critterItemObj
+      ? `<div style="margin-top:10px;"><button type="button" class="ing-row" data-open="${esc(critterItemObj.name)}"><span class="ing-left"><span class="sprite-box">${spriteHtml(critterItemObj)}</span><span class="ing-name ${rarityClass(critterItemObj.r)}">${esc(critterItemObj.name)}</span></span><span class="ing-hint">Catch with Bug Net${critterItemObj.sell ? ` · Sells for ${critterItemObj.sell}` : ""}</span></button></div>`
+      : "";
+
     const whereHtml = `
       <div class="section">
         <div class="section-head"><span class="section-title">Where to Find &amp; Spawn Info</span></div>
         <div class="card">
-          <div class="cond-grid" style="margin-bottom:${en.note || bannerRowHtml ? "10px" : "0"};">
+          <div class="cond-grid" style="margin-bottom:${en.note || bannerRowHtml || critterRowHtml ? "10px" : "0"};">
             <div class="cond-box"><div class="cond-lbl">Biome / Event</div><div class="cond-val">${locValHtml}</div></div>
             <div class="cond-box"><div class="cond-lbl">Progression</div><div class="cond-val">${en.hm ? "Hardmode" : "Pre-Hardmode"}</div></div>
           </div>
           ${en.note ? `<ul class="spawn-list"><li>${highlightNumbersHtml(en.note)}</li></ul>` : ""}
           ${bannerRowHtml}
+          ${critterRowHtml}
         </div>
       </div>
     `;
 
-    const dropsHtml = `
+    const dropsHtml = isCritter && !drops.length
+      ? ""
+      : `
       <div class="section">
         <div class="section-head"><span class="section-title">Drops (${drops.length})</span></div>
         <div class="card">
@@ -2315,6 +2332,11 @@
     const mobRow = mobInfo
       ? `<div class="ov-row"><div class="ov-lbl">Mobility Stats</div><div class="ov-val"><button type="button" class="ov-inline-chip" style="color:var(--accent);border-color:rgba(125,211,252,0.45);" data-ref-mobility="${esc(mobInfo.type)}"><span>✦ Compare all ${mobInfo.type === "wings" ? "Wings" : mobInfo.type === "hooks" ? "Hooks" : "Mounts"} →</span></button><span style="color:var(--muted);font-size:12px;">${esc(mobInfo.special)}</span></div></div>`
       : "";
+    const metaParts = [];
+    metaParts.push(`<span class="ov-not-craft">Sell: ${item.sell ? formatCoinsHtml(item.sell) : "No value"}</span>`);
+    if (item.stack) metaParts.push(`<span class="ov-not-craft">Max Stack: ${item.stack.toLocaleString()}</span>`);
+    if (item.res) metaParts.push(`<span class="ov-not-craft">Research: ${item.res}</span>`);
+    const metaRow = `<div class="ov-row"><div class="ov-lbl">Item Details</div><div class="ov-val">${metaParts.join("")}</div></div>`;
 
     return `
       <div class="section">
@@ -2328,6 +2350,7 @@
             ${mobRow}
             ${bestModRow}
             ${useParts.length ? `<div class="ov-row"><div class="ov-lbl">Primary Use</div><div class="ov-val">${useParts.join("")}</div></div>` : ""}
+            ${metaRow}
           </div>
         </div>
       </div>

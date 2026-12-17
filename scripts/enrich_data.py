@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
@@ -2288,6 +2289,122 @@ def apply_image_and_group_fixes(data: dict) -> int:
     return changed
 
 
+def format_coins(copper: int) -> str:
+    if copper <= 0:
+        return ""
+    p, rem = divmod(copper, 1_000_000)
+    g, rem = divmod(rem, 10_000)
+    s, c = divmod(rem, 100)
+    parts = []
+    if p:
+        parts.append(f"{p}p")
+    if g:
+        parts.append(f"{g}g")
+    if s:
+        parts.append(f"{s}s")
+    if c:
+        parts.append(f"{c}c")
+    return " ".join(parts)
+
+
+RARITY_SELL_EQUIP = {
+    -13: 50_000, -12: 50_000, -1: 100, 0: 500, 1: 2_000, 2: 5_000, 3: 10_000,
+    4: 20_000, 5: 35_000, 6: 50_000, 7: 75_000, 8: 100_000, 9: 100_000,
+    10: 150_000, 11: 200_000, 12: 200_000, 13: 200_000,
+}
+
+CONSUMABLE_WEAPON_RE = re.compile(
+    r"\b(grenade|bomb|dynamite|shuriken|throwing knife|poisoned knife|bone knife|frost daggerfish|javelin|spiky ball|beenade|molotov|star anise|snowball|rotten egg|paper airplane)\b",
+    re.I,
+)
+
+
+def enrich_item_metadata(items: list[dict]) -> int:
+    """Populate Sell Value (sell), Max Stack (stack), and Journey Research Count (res) for all items."""
+    updated = 0
+    for it in items:
+        name = it["name"]
+        low = name.lower()
+        cat = it.get("cat", "misc")
+        r = it.get("r", 0)
+        st = it.get("st") or {}
+        src_joined = " ".join(it.get("src") or []).lower()
+
+        # 1. Max Stack (Terraria 1.4.4 unified rules)
+        is_consumable_weapon = cat == "weapons" and bool(CONSUMABLE_WEAPON_RE.search(name))
+        is_equip = cat in ("weapons", "armor", "accessories", "tools", "vanity") and not is_consumable_weapon
+        is_mount_or_pet = cat == "summons" and any(
+            k in " ".join(it.get("fx") or []).lower() for k in ("mount", "pet", "minecart", "light")
+        )
+        stack = 1 if (is_equip or is_mount_or_pet) else 9999
+        it["stack"] = stack
+
+        # 2. Journey Mode Research Count (Terraria 1.4.4)
+        if "angler's active daily quest" in src_joined:
+            res = 2
+        elif "treasure bag" in low:
+            res = 3
+        elif cat == "summons" and not is_mount_or_pet:
+            res = 3
+        elif "crate" in low and "potion" not in low:
+            res = 10 if any(k in low for k in ("wooden", "iron", "golden", "pearlwood", "mythril", "titanium")) else 5
+        elif "bug net" in src_joined:
+            res = 5
+        elif is_equip or is_mount_or_pet or cat == "stations" or low.endswith((" banner", " trophy", " relic", " statue", " pylon", " music box")):
+            res = 1
+        elif low.endswith(" wall"):
+            res = 400
+        elif cat == "ammo" or is_consumable_weapon:
+            res = 5 if st.get("bait") else 99
+        elif cat == "potions":
+            if st.get("hp") or st.get("mp"):
+                res = 30
+            elif any(b in (st.get("buffs") or []) for b in ("Well Fed", "Plenty Satisfied", "Exquisitely Stuffed")):
+                res = 5
+            else:
+                res = 20
+        elif low.endswith(" bar"):
+            res = 25
+        elif low in ("amethyst", "topaz", "sapphire", "emerald", "ruby", "diamond", "amber"):
+            res = 15
+        elif cat == "materials":
+            res = 100 if (low.endswith(" ore") or "wood" in low or low in ("gel", "stone block", "dirt block", "sand block")) else 25
+        elif cat == "blocks":
+            res = 100
+        else:
+            res = 1 if r >= 4 else 25
+        it["res"] = res
+
+        # 3. Sell Value (exact buy/5 for vendor items, exact known values, clean tier values for equipment)
+        if low in ("copper coin", "silver coin", "gold coin", "platinum coin"):
+            sell_copper = 0
+        elif (it.get("buy") or {}).get("copper", 0) > 0:
+            sell_copper = it["buy"]["copper"] // 5
+        elif low.startswith("gold ") and "bug net" in src_joined:
+            sell_copper = 100_000  # 10 Gold
+        elif low.endswith((" trophy", " relic")):
+            sell_copper = 10_000  # 1 Gold
+        elif low.endswith(" bar"):
+            sell_copper = max(150, RARITY_SELL_EQUIP.get(r, 1_000) // 4)
+        elif is_equip or is_mount_or_pet:
+            sell_copper = RARITY_SELL_EQUIP.get(r, 2_000)
+        elif cat == "potions":
+            sell_copper = 200 if r <= 2 else 500
+        elif "crate" in low and "potion" not in low:
+            sell_copper = 10_000 if r >= 2 else 5_000
+        elif "bug net" in src_joined:
+            sell_copper = 500
+        else:
+            sell_copper = 0
+
+        if sell_copper > 0:
+            it["sell"] = format_coins(sell_copper)
+        elif "sell" in it:
+            del it["sell"]
+        updated += 1
+    return updated
+
+
 def main() -> None:
     json_path = DATA_DIR / "terraria-data.json"
     js_path = DATA_DIR / "terraria-data.js"
@@ -2304,13 +2421,14 @@ def main() -> None:
 
     filled = enrich_missing_sources(data["items"])
     img_fixed = apply_image_and_group_fixes(data)
+    meta_updated = enrich_item_metadata(data["items"])
     no_src = sum(1 for i in data["items"] if not any(k in i for k in ("rec", "buy", "drops", "loot", "src")))
 
     json_str = json.dumps(data, separators=(",", ":"), ensure_ascii=False)
     js_path.write_text(f"window.TERRARIA_DATA={json_str};", encoding="utf-8")
 
     print(
-        f"Enriched={filled}, Image/Boss fixes={img_fixed}, "
+        f"Enriched={filled}, Image/Boss fixes={img_fixed}, Meta={meta_updated}, "
         f"AnyGroups={len(data['anyGroups'])}, NoSrc={no_src}, "
         f"JS={len(json_str)/(1024*1024):.2f} MB"
     )

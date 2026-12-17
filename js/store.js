@@ -447,7 +447,7 @@
     enemyByName.set(en.name, en);
     enemyByLower.set(en.name.toLowerCase(), en);
     enemyDropsMap.set(en.name, []);
-    const extra = [en.env, en.banner, en.note, en.hp ? "stats" : ""].filter(Boolean);
+    const extra = [en.kind, en.env, en.banner, en.bait, en.note].filter(Boolean);
     enemySearchMeta.set(en.name, {
       nameLower: en.name.toLowerCase(),
       extraLower: extra.join(" ").toLowerCase(),
