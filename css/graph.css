@@ -120,10 +120,16 @@
   stroke-width: 2.2;
   stroke-linecap: round;
   opacity: 0.85;
+  transition: opacity 0.12s ease, stroke-width 0.12s ease;
 }
 .wire-path.craft { stroke: var(--accent); }
 .wire-path.used { stroke: var(--gold); }
 .wire-path.shimmer { stroke: var(--shimmer); stroke-dasharray: 6 4; }
+.wire-path.wire-dim { opacity: 0.16; }
+.wire-path.wire-focus { opacity: 1; stroke-width: 3.4; }
+.wire-lbl { transition: opacity 0.12s ease; }
+.wire-lbl.wire-dim { opacity: 0.18; }
+.wire-lbl.wire-focus { opacity: 1; }
 
 .wire-lbl-bg {
   fill: #0f1636;

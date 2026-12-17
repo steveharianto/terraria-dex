@@ -130,7 +130,7 @@
         ["Acc", "Acc"],
       ];
       el.pgMobileClassBar.innerHTML = mobileCols
-        .map(([key, lbl]) => `<button type="button" class="pg-cls-pill${key === "all" ? " active" : ""}" data-pg-filter="${key}">${lbl}</button>`)
+        .map(([key, lbl]) => `<button type="button" role="tab" aria-selected="${key === "all"}" class="pg-cls-pill${key === "all" ? " active" : ""}" data-pg-filter="${key}">${lbl}</button>`)
         .join("");
     }
 
@@ -355,7 +355,9 @@
         if (!pill || !el.pgMatrix) return;
         const val = pill.dataset.pgFilter;
         for (const p of el.pgMobileClassBar.querySelectorAll(".pg-cls-pill")) {
-          p.classList.toggle("active", p === pill);
+          const on = p === pill;
+          p.classList.toggle("active", on);
+          p.setAttribute("aria-selected", String(on));
         }
         if (val === "all") el.pgMatrix.removeAttribute("data-pg-col");
         else el.pgMatrix.setAttribute("data-pg-col", val);

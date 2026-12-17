@@ -27,6 +27,7 @@
     results: [],
     idx: 0,
     previewEntry: null,
+    lastFocus: null,
   };
 
   function recordRecentQuery(q) {
@@ -40,6 +41,7 @@
   }
 
   function openSpotlight(initialQuery) {
+    spotState.lastFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     spotState.open = true;
     spotState.previewEntry = null;
     el.spotShell.classList.remove("split-open");
@@ -53,18 +55,26 @@
     }, 10);
   }
 
-  function closeSpotlight() {
+  function closeSpotlight(restoreFocus = true) {
     spotState.open = false;
     el.spotBackdrop.classList.add("hidden");
+    if (restoreFocus && spotState.lastFocus && spotState.lastFocus.isConnected) {
+      spotState.lastFocus.focus();
+    }
+    spotState.lastFocus = null;
   }
 
   // O(1) active row update without re-querying or rebuilding the DOM list
   function syncSpotlightActiveRow() {
     const prev = el.spotList.querySelector(".spot-row.active");
-    if (prev) prev.classList.remove("active");
+    if (prev) {
+      prev.classList.remove("active");
+      prev.setAttribute("aria-selected", "false");
+    }
     const next = el.spotList.querySelector(`.spot-row[data-sidx="${spotState.idx}"]`);
     if (next) {
       next.classList.add("active");
+      next.setAttribute("aria-selected", "true");
       next.scrollIntoView({ block: "nearest" });
     }
     if (el.spotShell.classList.contains("split-open") && spotState.results[spotState.idx]) {
@@ -123,11 +133,12 @@
       countBar +
       entries
         .map((entry, i) => {
-        const active = i === spotState.idx ? " active" : "";
+        const isAct = i === spotState.idx;
+        const active = isAct ? " active" : "";
         if (entry.kind === "boss") {
           const b = entry.data;
           return `
-            <button type="button" class="spot-row${active}" data-sidx="${i}">
+            <button type="button" role="option" aria-selected="${isAct}" class="spot-row${active}" data-sidx="${i}">
               <span class="sprite-box">${spriteHtml(b)}</span>
               <span class="row-main">
                 <div class="spot-row-head">
@@ -151,7 +162,7 @@
               .join("")}${rec.ings.length > 4 ? `<span class="spot-mini-chip">+${rec.ings.length - 4} more</span>` : ""}</div>`
           : "";
         return `
-          <button type="button" class="spot-row${active}" data-sidx="${i}">
+          <button type="button" role="option" aria-selected="${isAct}" class="spot-row${active}" data-sidx="${i}">
             <span class="sprite-box">${spriteHtml(it)}</span>
             <span class="row-main">
               <div class="spot-row-head">
@@ -238,7 +249,7 @@
   function openSpotlightSelection(entry) {
     if (!entry) return;
     recordRecentQuery(el.spotInput.value);
-    closeSpotlight();
+    closeSpotlight(false);
     if (entry.kind === "item" && state.view === "graph") {
       TD.fullGraph.recenter(entry.data.name);
       return;

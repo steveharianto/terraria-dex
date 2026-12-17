@@ -323,7 +323,7 @@
         const cx1 = x1 + dx;
         const cx2 = x2 - dx;
 
-        paths += `<path class="wire-path ${edge.kind}" d="M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${cx1.toFixed(1)} ${y1.toFixed(1)}, ${cx2.toFixed(1)} ${y2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}" />`;
+        paths += `<path class="wire-path ${edge.kind}" data-from="${esc(edge.fromId)}" data-to="${esc(edge.toId)}" d="M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${cx1.toFixed(1)} ${y1.toFixed(1)}, ${cx2.toFixed(1)} ${y2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}" />`;
 
         const t = edge.kind === "used" || edge.fromId === centerId ? 0.68 : 0.32;
         const lx = cubicPoint(t, x1, cx1, cx2, x2);
@@ -331,7 +331,7 @@
         const txt = `×${edge.qty}`;
         const w = Math.max(24, txt.length * 7 + 10);
         labels += `
-          <g transform="translate(${lx.toFixed(1)}, ${ly.toFixed(1)})">
+          <g class="wire-lbl" data-from="${esc(edge.fromId)}" data-to="${esc(edge.toId)}" transform="translate(${lx.toFixed(1)}, ${ly.toFixed(1)})">
             <rect class="wire-lbl-bg ${edge.kind}" x="${(-w / 2).toFixed(1)}" y="-9" width="${w}" height="18" rx="5" />
             <text class="wire-lbl-txt ${edge.kind}" x="0" y="0">${esc(txt)}</text>
           </g>
@@ -460,15 +460,44 @@
       }
     });
 
+    let hoveredNodeId = "";
+    function setWireHighlight(nodeId) {
+      if (nodeId === hoveredNodeId) return;
+      hoveredNodeId = nodeId;
+      const prefix = embedded ? "eg_" : "fg_";
+      const svg = document.getElementById(`${prefix}wires`);
+      if (!svg) return;
+      const items = svg.querySelectorAll(".wire-path, .wire-lbl");
+      if (!nodeId) {
+        for (const elNode of items) {
+          elNode.classList.remove("wire-focus", "wire-dim");
+        }
+        return;
+      }
+      for (const elNode of items) {
+        const hit = elNode.getAttribute("data-from") === nodeId || elNode.getAttribute("data-to") === nodeId;
+        elNode.classList.toggle("wire-focus", hit);
+        elNode.classList.toggle("wire-dim", !hit);
+      }
+    }
+
     stageEl.addEventListener("mouseover", (e) => {
       const card = e.target.closest("[data-tt-key]");
-      if (card) showTooltip(card.dataset.ttType || "item", card.dataset.ttKey, e.clientX, e.clientY);
+      if (card) {
+        showTooltip(card.dataset.ttType || "item", card.dataset.ttKey, e.clientX, e.clientY);
+        if (card.classList.contains("node-card") && card.id) setWireHighlight(card.id);
+      } else {
+        setWireHighlight("");
+      }
     });
     stageEl.addEventListener("mousemove", (e) => {
       if (e.target.closest("[data-tt-key]")) positionTooltip(e.clientX, e.clientY);
       else hideTooltip();
     });
-    stageEl.addEventListener("mouseleave", hideTooltip);
+    stageEl.addEventListener("mouseleave", () => {
+      hideTooltip();
+      setWireHighlight("");
+    });
 
     let resizeObserver = null;
     if (typeof ResizeObserver !== "undefined" && wrapEl) {

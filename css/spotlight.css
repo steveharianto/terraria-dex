@@ -220,7 +220,9 @@
     overflow-x: auto;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
-    padding: 7px 12px;
+    padding: 7px 22px 7px 12px;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent);
   }
   .spot-hints::-webkit-scrollbar,
   .spot-recent::-webkit-scrollbar {

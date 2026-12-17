@@ -169,13 +169,14 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "item-row";
+      btn.setAttribute("role", "option");
       btn.dataset.idx = String(i);
       btn.dataset.kind = entry.kind;
       btn.dataset.name = entry.data.name;
 
-      if (state.selected && state.selected.kind === entry.kind && state.selected.data.name === entry.data.name) {
-        btn.classList.add("selected");
-      }
+      const isSel = !!(state.selected && state.selected.kind === entry.kind && state.selected.data.name === entry.data.name);
+      btn.setAttribute("aria-selected", String(isSel));
+      if (isSel) btn.classList.add("selected");
       if (i === state.kbIndex) btn.classList.add("kb-focus");
 
       if (entry.kind === "boss") {
@@ -277,7 +278,9 @@
     const selKind = state.selected ? state.selected.kind : "";
     const selName = state.selected ? state.selected.data.name : "";
     for (const row of el.itemList.querySelectorAll(".item-row")) {
-      row.classList.toggle("selected", row.dataset.kind === selKind && row.dataset.name === selName);
+      const on = row.dataset.kind === selKind && row.dataset.name === selName;
+      row.classList.toggle("selected", on);
+      row.setAttribute("aria-selected", String(on));
     }
   }
 
@@ -781,7 +784,7 @@
     return `<div class="section"><div class="section-head"><span class="section-title">Effects &amp; Boosts</span></div><div class="card">${fxHtml}${setHtml}</div></div>`;
   }
 
-  function renderRecipesBlock(item) {
+  function renderRecipesBlock(item, headingLabel = "Recipe") {
     const std = standardRecipes(item);
     const shim = shimmerRecipes(item);
     if (!std.length && !shim.length) return "";
@@ -793,9 +796,9 @@
 
     const tabsHtml = `
       <div class="subtabs" role="tablist">
-        <button type="button" class="subtab ${state.recipeTab === "direct" ? "active" : ""}" data-rtab="direct">Direct Recipe</button>
-        <button type="button" class="subtab ${state.recipeTab === "tree" ? "active" : ""}" data-rtab="tree">Crafting Graph</button>
-        ${hasNested ? `<button type="button" class="subtab ${state.recipeTab === "base" ? "active" : ""}" data-rtab="base">Base Materials</button>` : ""}
+        <button type="button" role="tab" aria-selected="${state.recipeTab === "direct"}" class="subtab ${state.recipeTab === "direct" ? "active" : ""}" data-rtab="direct">Direct Recipe</button>
+        <button type="button" role="tab" aria-selected="${state.recipeTab === "tree"}" class="subtab ${state.recipeTab === "tree" ? "active" : ""}" data-rtab="tree">Crafting Graph</button>
+        ${hasNested ? `<button type="button" role="tab" aria-selected="${state.recipeTab === "base"}" class="subtab ${state.recipeTab === "base" ? "active" : ""}" data-rtab="base">Base Materials</button>` : ""}
       </div>
     `;
 
@@ -861,7 +864,7 @@
       }
     }
 
-    return `<div class="section-head"><span class="section-title">Recipe</span>${tabsHtml}</div>${bodyHtml}`;
+    return `<div class="section-head"><span class="section-title">${esc(headingLabel)}</span>${tabsHtml}</div>${bodyHtml}`;
   }
 
   function renderHowToGet(item) {
@@ -881,7 +884,9 @@
       `);
     }
 
-    const recHtml = renderRecipesBlock(item);
+    const recipeIsFirst = blocks.length === 0;
+    const recHtml = renderRecipesBlock(item, recipeIsFirst ? "How to Get — Recipe" : "Recipe");
+    const mergedHeader = Boolean(recHtml && recipeIsFirst);
     if (recHtml) blocks.push(recHtml);
 
     if (item.buy) {
@@ -945,7 +950,8 @@
       blocks.push(`<div class="card"><div class="card-head"><div class="card-title">Acquisition</div></div><div class="ing-list">${item.src.map((s) => `<div class="ing-row" style="cursor:default">${esc(s)}</div>`).join("")}</div></div>`);
     }
 
-    return `<div class="section"><div class="section-head"><span class="section-title">How to Get</span></div>${blocks.join("")}</div>`;
+    const sectionHead = mergedHeader ? "" : '<div class="section-head"><span class="section-title">How to Get</span></div>';
+    return `<div class="section">${sectionHead}${blocks.join("")}</div>`;
   }
 
   function renderUsedCardsHtml(uses, itemName, filterText) {
@@ -1098,7 +1104,7 @@
 
   function initFilterPills() {
     el.catFilters.innerHTML = CATEGORIES.map(
-      ([key, label]) => `<button type="button" class="cat-pill ${key === state.cat ? "active" : ""}" data-cat="${key}">${label}</button>`
+      ([key, label]) => `<button type="button" role="tab" aria-selected="${key === state.cat}" class="cat-pill ${key === state.cat ? "active" : ""}" data-cat="${key}">${label}</button>`
     ).join("");
     el.srcFilters.innerHTML = SOURCES.map(
       ([key, label]) => `<button type="button" class="seg-btn ${key === state.src ? "active" : ""}" data-src="${key}">${label}</button>`
@@ -1147,7 +1153,11 @@
       const btn = e.target.closest("[data-cat]");
       if (!btn) return;
       state.cat = btn.dataset.cat;
-      for (const b of el.catFilters.querySelectorAll(".cat-pill")) b.classList.toggle("active", b === btn);
+      for (const b of el.catFilters.querySelectorAll(".cat-pill")) {
+        const on = b === btn;
+        b.classList.toggle("active", on);
+        b.setAttribute("aria-selected", String(on));
+      }
       applyFilters();
     });
 

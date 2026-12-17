@@ -215,15 +215,15 @@
       TD.syncDrawerBackdrop();
     });
 
-    el.closeGroupModalBtn.addEventListener("click", () => el.groupModal.classList.add("hidden"));
+    el.closeGroupModalBtn.addEventListener("click", () => TD.closeGroupModal(true));
     el.groupModal.addEventListener("click", (e) => {
       if (e.target === el.groupModal) {
-        el.groupModal.classList.add("hidden");
+        TD.closeGroupModal(true);
         return;
       }
       const openBtn = e.target.closest("[data-open]");
       if (openBtn) {
-        el.groupModal.classList.add("hidden");
+        TD.closeGroupModal(false);
         if (state.view === "graph") fullGraph.recenter(openBtn.dataset.open);
         else {
           setView("wiki", { skipHash: true });
@@ -306,7 +306,7 @@
       }
 
       if (e.key === "Escape") {
-        if (!el.groupModal.classList.contains("hidden")) { el.groupModal.classList.add("hidden"); return; }
+        if (!el.groupModal.classList.contains("hidden")) { TD.closeGroupModal(true); return; }
         if (!el.watchlistDrawer.classList.contains("hidden")) {
           el.watchlistDrawer.classList.add("hidden");
           el.watchlistBtn.setAttribute("aria-expanded", "false");

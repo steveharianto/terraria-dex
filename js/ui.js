@@ -350,7 +350,9 @@
         .join("");
   }
 
+  let groupModalLastFocus = null;
   function openGroupModal(groupName) {
+    groupModalLastFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const members = ANY_GROUPS[groupName] || [];
     el.groupModalTitle.textContent = `${groupName} (${members.length} valid items)`;
     el.groupModalBody.innerHTML = members
@@ -360,6 +362,15 @@
       })
       .join("");
     el.groupModal.classList.remove("hidden");
+    el.closeGroupModalBtn.focus();
+  }
+
+  function closeGroupModal(restoreFocus = true) {
+    el.groupModal.classList.add("hidden");
+    if (restoreFocus && groupModalLastFocus && groupModalLastFocus.isConnected) {
+      groupModalLastFocus.focus();
+    }
+    groupModalLastFocus = null;
   }
 
   function syncDrawerBackdrop() {
@@ -393,5 +404,6 @@
     saveWatchlist,
     renderWatchlist,
     openGroupModal,
+    closeGroupModal,
   });
 })();
