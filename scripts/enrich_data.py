@@ -962,6 +962,137 @@ EVENTS = [
     },
 ]
 
+BEST_MODIFIERS = [
+    {
+        "id": "melee", "label": "Melee (Swords & Whips)", "pool": "melee", "accent": "var(--c-melee)",
+        "best": "Legendary", "alt": "Godly",
+        "summary": "+15% DMG · +10% Spd · +5% Crit · +10% Size · +15% KB",
+        "note": "Best for broadswords, shortswords, whips, and Terrarian. Weapons without size (yo-yos, spears, boomerangs, flails) max out at Godly or Demonic."
+    },
+    {
+        "id": "ranged", "label": "Ranged (Bows & Guns)", "pool": "ranged", "accent": "var(--c-ranged)",
+        "best": "Unreal", "alt": "Demonic / Rapid",
+        "summary": "+15% DMG · +10% Spd · +5% Crit · +10% Vel · +15% KB",
+        "note": "Best for almost all bows, guns, and launchers. Weapons with zero knockback (e.g. Dart Pistol, Chain Gun) use Demonic or Rapid instead."
+    },
+    {
+        "id": "magic", "label": "Magic Weapons", "pool": "magic", "accent": "var(--c-magic)",
+        "best": "Mythical", "alt": "Demonic / Masterful",
+        "summary": "+15% DMG · +10% Spd · +5% Crit · -10% Mana · +15% KB",
+        "note": "Best for staves, spell tomes, and magic guns. Zero-knockback channeled weapons (e.g. Last Prism) max out at Demonic or Mystic."
+    },
+    {
+        "id": "summon", "label": "Summon (Minions & Sentries)", "pool": "universal", "accent": "var(--c-summon)",
+        "best": "Ruthless", "alt": "Mythical",
+        "summary": "+18% DMG · -10% KB (highest raw minion DPS)",
+        "note": "Minions cannot crit and ignore weapon use speed, making Ruthless (+18% DMG) pure BiS. Use Legendary on Whips."
+    },
+    {
+        "id": "tools", "label": "Pickaxes, Axes & Hammers", "pool": "melee", "accent": "var(--green)",
+        "best": "Light", "alt": "Legendary",
+        "summary": "+15% Speed · -10% Size (fastest mining speed)",
+        "note": "Mining speed scales with Speed (not melee speed). Light is fastest for digging; drills & chainsaws cannot get speed modifiers (use Godly/Demonic)."
+    },
+    {
+        "id": "accessory", "label": "Accessories (All Classes)", "pool": "accessory", "accent": "var(--c-acc)",
+        "best": "Warding / Menacing", "alt": "Lucky / Violent / Quick",
+        "summary": "+4 DEF (Warding) · +4% DMG (Menacing) · +4% Crit (Lucky)",
+        "note": "Warding dominates Master/Expert survivability (+24–28 DEF across 6–7 slots). Menacing is universal DPS; Lucky excels with high crit; Violent for melee/whips."
+    },
+]
+
+MODIFIERS = [
+    # Accessory (19)
+    {"name": "Warding", "pool": "accessory", "tier": 2, "val": "+44%", "bis": 1, "stats": {"def": 4}},
+    {"name": "Armored", "pool": "accessory", "tier": 1, "val": "+32.25%", "stats": {"def": 3}},
+    {"name": "Guarding", "pool": "accessory", "tier": 1, "val": "+21%", "stats": {"def": 2}},
+    {"name": "Hard", "pool": "accessory", "tier": 1, "val": "+10.25%", "stats": {"def": 1}},
+    {"name": "Menacing", "pool": "accessory", "tier": 2, "val": "+44%", "bis": 1, "stats": {"dmg": 4}},
+    {"name": "Angry", "pool": "accessory", "tier": 1, "val": "+32.25%", "stats": {"dmg": 3}},
+    {"name": "Spiked", "pool": "accessory", "tier": 1, "val": "+21%", "stats": {"dmg": 2}},
+    {"name": "Jagged", "pool": "accessory", "tier": 1, "val": "+10.25%", "stats": {"dmg": 1}},
+    {"name": "Lucky", "pool": "accessory", "tier": 2, "val": "+44%", "bis": 1, "stats": {"crit": 4}},
+    {"name": "Precise", "pool": "accessory", "tier": 1, "val": "+21%", "stats": {"crit": 2}},
+    {"name": "Violent", "pool": "accessory", "tier": 2, "val": "+44%", "bis": 1, "stats": {"aspd": 4}},
+    {"name": "Intrepid", "pool": "accessory", "tier": 1, "val": "+32.25%", "stats": {"aspd": 3}},
+    {"name": "Rash", "pool": "accessory", "tier": 1, "val": "+21%", "stats": {"aspd": 2}},
+    {"name": "Wild", "pool": "accessory", "tier": 1, "val": "+10.25%", "stats": {"aspd": 1}},
+    {"name": "Quick", "pool": "accessory", "tier": 2, "val": "+44%", "bis": 1, "stats": {"mspd": 4}},
+    {"name": "Hasty", "pool": "accessory", "tier": 1, "val": "+32.25%", "stats": {"mspd": 3}},
+    {"name": "Fleeting", "pool": "accessory", "tier": 1, "val": "+21%", "stats": {"mspd": 2}},
+    {"name": "Brisk", "pool": "accessory", "tier": 1, "val": "+10.25%", "stats": {"mspd": 1}},
+    {"name": "Arcane", "pool": "accessory", "tier": 1, "val": "+32.25%", "stats": {"maxMana": 20}},
+    # Melee & Tools (16)
+    {"name": "Legendary", "pool": "melee", "tier": 2, "val": "+209.85%", "bis": 1, "stats": {"dmg": 15, "spd": 10, "crit": 5, "size": 10, "kb": 15}},
+    {"name": "Light", "pool": "melee", "tier": 0, "val": "+7.22%", "bis": 1, "stats": {"spd": 15, "size": -10}},
+    {"name": "Savage", "pool": "melee", "tier": 2, "val": "+77.16%", "stats": {"dmg": 10, "size": 10, "kb": 10}},
+    {"name": "Massive", "pool": "melee", "tier": 1, "val": "+39.24%", "stats": {"size": 18}},
+    {"name": "Sharp", "pool": "melee", "tier": 1, "val": "+32.25%", "stats": {"dmg": 15}},
+    {"name": "Dangerous", "pool": "melee", "tier": 1, "val": "+31.47%", "stats": {"dmg": 5, "crit": 2, "size": 5}},
+    {"name": "Large", "pool": "melee", "tier": 1, "val": "+25.44%", "stats": {"size": 12}},
+    {"name": "Pointy", "pool": "melee", "tier": 1, "val": "+21%", "stats": {"dmg": 10}},
+    {"name": "Bulky", "pool": "melee", "tier": 1, "val": "+16.62%", "stats": {"dmg": 5, "spd": -15, "size": 10, "kb": 10}},
+    {"name": "Heavy", "pool": "melee", "tier": 0, "val": "+7.16%", "stats": {"spd": -10, "kb": 15}},
+    {"name": "Small", "pool": "melee", "tier": -1, "val": "-19%", "stats": {"size": -10}},
+    {"name": "Dull", "pool": "melee", "tier": -1, "val": "-27.75%", "stats": {"dmg": -15}},
+    {"name": "Tiny", "pool": "melee", "tier": -1, "val": "-32.76%", "stats": {"size": -18}},
+    {"name": "Shameful", "pool": "melee", "tier": -2, "val": "-37.27%", "stats": {"dmg": -10, "size": 10, "kb": -20}},
+    {"name": "Unhappy", "pool": "melee", "tier": -2, "val": "-46.86%", "stats": {"spd": -10, "size": -10, "kb": -10}},
+    {"name": "Terrible", "pool": "melee", "tier": -2, "val": "-60.49%", "stats": {"dmg": -15, "size": -14, "kb": -15}},
+    # Ranged (12)
+    {"name": "Unreal", "pool": "ranged", "tier": 2, "val": "+209.85%", "bis": 1, "stats": {"dmg": 15, "spd": 10, "crit": 5, "vel": 10, "kb": 15}},
+    {"name": "Deadly", "pool": "ranged", "tier": 2, "val": "+75.38%", "stats": {"dmg": 10, "spd": 5, "crit": 2, "vel": 5, "kb": 5}},
+    {"name": "Rapid", "pool": "ranged", "tier": 2, "val": "+60.02%", "stats": {"spd": 15, "vel": 10}},
+    {"name": "Hasty", "pool": "ranged", "tier": 2, "val": "+60.02%", "stats": {"spd": 10, "vel": 15}},
+    {"name": "Staunch", "pool": "ranged", "tier": 2, "val": "+60.02%", "stats": {"dmg": 10, "kb": 15}},
+    {"name": "Intimidating", "pool": "ranged", "tier": 2, "val": "+45.81%", "stats": {"vel": 5, "kb": 15}},
+    {"name": "Sighted", "pool": "ranged", "tier": 1, "val": "+35.96%", "stats": {"dmg": 10, "crit": 3}},
+    {"name": "Powerful", "pool": "ranged", "tier": 1, "val": "+11.45%", "stats": {"dmg": 15, "spd": -10, "crit": 1}},
+    {"name": "Frenzying", "pool": "ranged", "tier": 0, "val": "-4.45%", "stats": {"dmg": -15, "spd": 15}},
+    {"name": "Lethargic", "pool": "ranged", "tier": -2, "val": "-41.47%", "stats": {"spd": -15, "vel": -10}},
+    {"name": "Awkward", "pool": "ranged", "tier": -2, "val": "-48.16%", "stats": {"spd": -10, "kb": -20}},
+    {"name": "Awful", "pool": "ranged", "tier": -2, "val": "-52.60%", "stats": {"dmg": -15, "vel": -10, "kb": -10}},
+    # Magic & Summon (12)
+    {"name": "Mythical", "pool": "magic", "tier": 2, "val": "+209.85%", "bis": 1, "stats": {"dmg": 15, "spd": 10, "crit": 5, "mana": -10, "kb": 15}},
+    {"name": "Masterful", "pool": "magic", "tier": 2, "val": "+92.63%", "stats": {"dmg": 15, "mana": -20, "kb": 5}},
+    {"name": "Mystic", "pool": "magic", "tier": 2, "val": "+60.02%", "stats": {"dmg": 10, "mana": -15}},
+    {"name": "Celestial", "pool": "magic", "tier": 1, "val": "+43.50%", "stats": {"dmg": 10, "spd": -10, "mana": -10, "kb": 10}},
+    {"name": "Adept", "pool": "magic", "tier": 1, "val": "+32.25%", "stats": {"mana": -15}},
+    {"name": "Taboo", "pool": "magic", "tier": 1, "val": "+18.59%", "stats": {"spd": 10, "mana": 10, "kb": 10}},
+    {"name": "Manic", "pool": "magic", "tier": 1, "val": "+18.59%", "stats": {"dmg": -10, "spd": 10, "mana": -10}},
+    {"name": "Furious", "pool": "magic", "tier": 1, "val": "+11.94%", "stats": {"dmg": 15, "mana": 20, "kb": 15}},
+    {"name": "Intense", "pool": "magic", "tier": -1, "val": "-12.58%", "stats": {"dmg": 10, "mana": 15}},
+    {"name": "Inept", "pool": "magic", "tier": -1, "val": "-19%", "stats": {"mana": 10}},
+    {"name": "Deranged", "pool": "magic", "tier": -1, "val": "-34.39%", "stats": {"dmg": -10, "kb": -10}},
+    {"name": "Ignorant", "pool": "magic", "tier": -2, "val": "-48.16%", "stats": {"dmg": -10, "mana": 20}},
+    # Universal — All Weapons (14)
+    {"name": "Ruthless", "pool": "universal", "tier": 1, "val": "+12.78%", "bis": 1, "stats": {"dmg": 18, "kb": -10}},
+    {"name": "Godly", "pool": "universal", "tier": 2, "val": "+111.63%", "bis": 1, "stats": {"dmg": 15, "crit": 5, "kb": 15}},
+    {"name": "Superior", "pool": "universal", "tier": 2, "val": "+64.51%", "stats": {"dmg": 10, "crit": 3, "kb": 10}},
+    {"name": "Demonic", "pool": "universal", "tier": 2, "val": "+60.02%", "bis": 1, "stats": {"dmg": 15, "crit": 5}},
+    {"name": "Unpleasant", "pool": "universal", "tier": 2, "val": "+45.81%", "stats": {"dmg": 5, "kb": 15}},
+    {"name": "Forceful", "pool": "universal", "tier": 1, "val": "+32.25%", "stats": {"kb": 15}},
+    {"name": "Strong", "pool": "universal", "tier": 1, "val": "+32.25%", "stats": {"kb": 15}},
+    {"name": "Hurtful", "pool": "universal", "tier": 1, "val": "+21%", "stats": {"dmg": 10}},
+    {"name": "Zealous", "pool": "universal", "tier": 1, "val": "+21%", "stats": {"crit": 5}},
+    {"name": "Keen", "pool": "universal", "tier": 1, "val": "+12.36%", "stats": {"crit": 3}},
+    {"name": "Damaged", "pool": "universal", "tier": -1, "val": "-27.75%", "stats": {"dmg": -15}},
+    {"name": "Weak", "pool": "universal", "tier": -2, "val": "-36%", "stats": {"kb": -20}},
+    {"name": "Shoddy", "pool": "universal", "tier": -2, "val": "-41.47%", "stats": {"dmg": -10, "kb": -15}},
+    {"name": "Broken", "pool": "universal", "tier": -2, "val": "-68.64%", "stats": {"dmg": -30, "kb": -20}},
+    # Common — Melee, Ranged, Magic & Tools (10)
+    {"name": "Deadly", "pool": "common", "tier": 2, "val": "+46.41%", "stats": {"dmg": 10, "spd": 10}},
+    {"name": "Murderous", "pool": "common", "tier": 2, "val": "+44.54%", "stats": {"dmg": 7, "spd": 6, "crit": 3}},
+    {"name": "Agile", "pool": "common", "tier": 1, "val": "+35.96%", "stats": {"spd": 10, "crit": 3}},
+    {"name": "Quick", "pool": "common", "tier": 1, "val": "+21%", "stats": {"spd": 10}},
+    {"name": "Nasty", "pool": "common", "tier": 1, "val": "+16.87%", "stats": {"dmg": 5, "spd": 10, "crit": 2, "kb": -10}},
+    {"name": "Nimble", "pool": "common", "tier": 1, "val": "+10.25%", "stats": {"spd": 5}},
+    {"name": "Lazy", "pool": "common", "tier": -1, "val": "-15.36%", "stats": {"spd": -8}},
+    {"name": "Slow", "pool": "common", "tier": -1, "val": "-27.75%", "stats": {"spd": -15}},
+    {"name": "Sluggish", "pool": "common", "tier": -2, "val": "-36%", "stats": {"spd": -20}},
+    {"name": "Annoying", "pool": "common", "tier": -2, "val": "-53.76%", "stats": {"dmg": -20, "spd": -15}},
+]
+
 
 def apply_image_and_group_fixes(data: dict) -> int:
     changed = 0
@@ -991,6 +1122,8 @@ def apply_image_and_group_fixes(data: dict) -> int:
             buy["npcs"] = cleaned_npcs
     data["npcs"] = NPCS
     data["events"] = EVENTS
+    data["bestModifiers"] = BEST_MODIFIERS
+    data["modifiers"] = MODIFIERS
     for boss in data.get("bosses", []):
         ov = BOSS_IMAGE_OVERRIDES.get(boss["name"])
         if ov and boss.get("img") != ov:

@@ -38,6 +38,7 @@
     selectBoss,
     selectNpc,
     selectEvent,
+    openModifiersPage,
     updateNavUi,
     updateKbFocus,
     renderLanding,
@@ -98,15 +99,19 @@
       }
     } else if (!opts.skipHash) {
       if (state.selected) {
-        const pfx =
-          state.selected.kind === "boss"
-            ? "#boss="
-            : state.selected.kind === "npc"
-            ? "#npc="
-            : state.selected.kind === "event"
-            ? "#event="
-            : "#item=";
-        history.replaceState(null, "", `${pfx}${encodeURIComponent(state.selected.data.name)}`);
+        if (state.selected.kind === "ref") {
+          history.replaceState(null, "", "#ref=modifiers");
+        } else {
+          const pfx =
+            state.selected.kind === "boss"
+              ? "#boss="
+              : state.selected.kind === "npc"
+              ? "#npc="
+              : state.selected.kind === "event"
+              ? "#event="
+              : "#item=";
+          history.replaceState(null, "", `${pfx}${encodeURIComponent(state.selected.data.name)}`);
+        }
       } else {
         history.replaceState(null, "", location.pathname + location.search);
       }
@@ -138,6 +143,17 @@
       return;
     }
     setView("wiki", { skipHash: true });
+    if (h.startsWith("#ref=modifiers")) {
+      const mp = h.match(/pool=([^&]+)/);
+      const mq = h.match(/q=([^&]+)/);
+      openModifiersPage({
+        pool: mp ? safeDecode(mp[1]) : "all",
+        q: mq ? safeDecode(mq[1]) : "",
+        skipHash: true,
+        fromHistory,
+      });
+      return;
+    }
     const mb = h.match(/boss=([^&]+)/);
     if (mb) {
       const name = safeDecode(mb[1]);

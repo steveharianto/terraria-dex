@@ -14,6 +14,8 @@
     BOSSES,
     NPCS,
     EVENTS,
+    BEST_MODIFIERS,
+    MODIFIERS,
     ARMOR_SETS,
     ANY_GROUPS,
     byName,
@@ -46,6 +48,7 @@
     collectBaseMaterials,
     getQuickHint,
     queryItemsAndBosses,
+    getBestModifierForItem,
     esc,
     highlightNumbersHtml,
     spriteHtml,
@@ -270,6 +273,15 @@
 
   // Selection, history & navigation bar
   function selectEntry(kind, nameOrObj, opts = {}) {
+    if (kind === "ref") {
+      openModifiersPage({
+        pool: (nameOrObj && nameOrObj.pool) || "all",
+        q: (nameOrObj && nameOrObj.q) || "",
+        skipHash: opts.skipHash,
+        fromHistory: opts.fromHistory,
+      });
+      return;
+    }
     let data = null;
     if (kind === "boss") {
       data = typeof nameOrObj === "string"
@@ -355,6 +367,46 @@
     selectEntry("event", nameOrEvent, opts);
   }
 
+  function openModifiersPage(opts = {}) {
+    const pool = opts.pool || "all";
+    const q = opts.q || "";
+    const data = { id: "modifiers", name: "Modifiers & Reforging", pool, q };
+    state.selected = { kind: "ref", data };
+
+    if (!opts.fromHistory) {
+      const cur = state.history[state.histIdx];
+      if (!cur || cur.kind !== "ref" || cur.data.id !== "modifiers") {
+        state.history = state.history.slice(0, state.histIdx + 1);
+        state.history.push({ kind: "ref", data });
+        if (state.history.length > 40) state.history.shift();
+        state.histIdx = state.history.length - 1;
+      } else {
+        cur.data = data;
+      }
+    }
+
+    if (!opts.skipHash && state.view === "wiki") {
+      let nextHash = "#ref=modifiers";
+      if (pool && pool !== "all") nextHash += `&pool=${encodeURIComponent(pool)}`;
+      if (q) nextHash += `&q=${encodeURIComponent(q)}`;
+      if (location.hash !== nextHash) {
+        if (TD.isMobileViewport() && !opts.fromHistory) {
+          history.pushState(null, "", nextHash);
+        } else {
+          history.replaceState(null, "", nextHash);
+        }
+      }
+    }
+
+    el.workspace.classList.add("mobile-detail");
+    el.wikiView.classList.add("mobile-detail-active");
+    if (TD.syncMobileSearchBar) TD.syncMobileSearchBar();
+    updateNavUi();
+    renderModifiersPage({ pool, q });
+    syncSelectedRowClass();
+    if (TD.updatePageTitle) TD.updatePageTitle();
+  }
+
   function syncSelectedRowClass() {
     const selKind = state.selected ? state.selected.kind : "";
     const selName = state.selected ? state.selected.data.name : "";
@@ -382,6 +434,13 @@
 
     if (!state.selected) {
       el.detailActions.innerHTML = "";
+      return;
+    }
+    if (state.selected.kind === "ref") {
+      el.detailActions.innerHTML = `
+        <button type="button" class="t-btn nav-btn" id="copyLinkBtn" title="Copy direct link">Link</button>
+        <a class="t-btn nav-btn" href="https://terraria.wiki.gg/wiki/Modifiers" target="_blank" rel="noopener noreferrer">Wiki ↗</a>
+      `;
       return;
     }
     const name = state.selected.data.name;
@@ -467,6 +526,7 @@
           <button type="button" class="t-btn active" id="landingSpotBtn">⌕ Open Spotlight (Ctrl+K)</button>
           <button type="button" class="t-btn" id="landingGridBtn">Progression Grid (Stage × Class)</button>
           <button type="button" class="t-btn" id="landingGraphBtn">Crafting Graph (Zenith)</button>
+          <button type="button" class="t-btn" id="landingModsBtn">⚒ Reforging Table</button>
         </div>
         <div class="section-head"><span class="section-title">Popular Jump Points</span></div>
         <div class="quick-grid" style="margin-bottom:18px;">${quickHtml}</div>
@@ -729,7 +789,26 @@
       `
       : "";
 
-    el.detailBody.innerHTML = heroHtml + unlockHtml + prefsHtml + shopHtml + dropsHtml;
+    const reforgeCallout =
+      npc.name === "Goblin Tinkerer"
+        ? `
+          <button type="button" class="summon-callout reforge-callout" data-ref-modifiers="all">
+            <span class="summon-callout-left">
+              <span class="sprite-box" style="color:var(--gold);font-size:17px;">⚒</span>
+              <span class="row-main">
+                <div class="row-title" style="display:flex;align-items:center;gap:6px;color:var(--gold);">
+                  <span>Modifiers &amp; Reforging Table</span>
+                  <span class="mod-bis-tag">${MODIFIERS.length} PREFIXES</span>
+                </div>
+                <div class="row-sub-text">Compare all weapon, tool &amp; accessory modifiers + Best-in-Slot by class</div>
+              </span>
+            </span>
+            <span class="t-btn nav-btn">Open Table →</span>
+          </button>
+        `
+        : "";
+
+    el.detailBody.innerHTML = heroHtml + unlockHtml + reforgeCallout + prefsHtml + shopHtml + dropsHtml;
     el.detailBody.scrollTop = 0;
 
     const shopFilterInput = document.getElementById("npcShopFilterInput");
@@ -883,6 +962,189 @@
       lootFilterInput.addEventListener("input", (e) => {
         const tbody = document.getElementById("eventLootBody");
         if (tbody) tbody.innerHTML = renderLootRows(loot, e.target.value);
+      });
+    }
+  }
+
+  // Modifiers & Reforging Table reference view
+  function formatModifierStatsHtml(stats) {
+    const labels = {
+      dmg: ["DMG", "%", true],
+      spd: ["Spd", "%", true],
+      crit: ["Crit", "%", true],
+      kb: ["KB", "%", true],
+      size: ["Size", "%", true],
+      vel: ["Vel", "%", true],
+      mana: ["Mana", "%", false],
+      def: ["DEF", "", true],
+      mspd: ["Move Spd", "%", true],
+      aspd: ["Melee Spd", "%", true],
+      maxMana: ["Max Mana", "", true],
+    };
+    const parts = [];
+    for (const [k, v] of Object.entries(stats || {})) {
+      const cfg = labels[k];
+      if (!cfg) continue;
+      const [lbl, unit, posIsGood] = cfg;
+      const good = posIsGood ? v > 0 : v < 0;
+      const sign = v > 0 ? "+" : "";
+      parts.push(`<span class="mod-delta ${good ? "mod-pos" : "mod-neg"}">${sign}${v}${unit} ${lbl}</span>`);
+    }
+    return `<div class="mod-stats-cell">${parts.join("")}</div>`;
+  }
+
+  function renderModifiersPage(opts = {}) {
+    destroyEmbedGraph();
+    let activePool = opts.pool || "all";
+    let filterText = opts.q || "";
+    const tinkerer = npcByName.get("Goblin Tinkerer");
+
+    const poolDefs = [
+      ["all", "All"],
+      ["accessory", "Accessory"],
+      ["melee", "Melee & Tools"],
+      ["ranged", "Ranged"],
+      ["magic", "Magic & Summon"],
+      ["universal", "Universal"],
+      ["common", "Common"],
+    ];
+    const poolCounts = { all: MODIFIERS.length };
+    for (const m of MODIFIERS) poolCounts[m.pool] = (poolCounts[m.pool] || 0) + 1;
+
+    const heroHtml = `
+      <div class="hero">
+        <div class="hero-sprite">${tinkerer ? spriteHtml(tinkerer, "Goblin Tinkerer", true) : '<span style="font-size:26px;color:var(--gold);">⚒</span>'}</div>
+        <div class="hero-info">
+          <div class="hero-title-row">
+            <h1 class="hero-name" style="color:var(--gold);">Modifiers &amp; Reforging Table</h1>
+            <span class="tag-badge">Goblin Tinkerer</span>
+          </div>
+          <div class="hero-stats">
+            <div class="hero-stat"><span class="hero-stat-lbl">Prefixes</span><span class="hero-stat-val">${MODIFIERS.length}</span></div>
+            <div class="hero-stat"><span class="hero-stat-lbl">Reforge Cost</span><span class="hero-stat-val def">⅓ of item value</span></div>
+            ${tinkerer ? `<button type="button" class="ov-inline-chip" data-npc="Goblin Tinkerer" style="align-self:center;"><span style="color:var(--npc);">Goblin Tinkerer Guide →</span></button>` : ""}
+          </div>
+        </div>
+      </div>
+    `;
+
+    const bisHtml = `
+      <div class="section">
+        <div class="section-head"><span class="section-title">Best-in-Slot Modifiers by Class</span></div>
+        <div class="mod-bis-grid">
+          ${BEST_MODIFIERS.map(
+            (b) => `
+            <button type="button" class="mod-bis-card" data-mod-pool="${esc(b.pool)}">
+              <div class="mod-bis-head">
+                <span class="mod-bis-cls" style="color:${b.accent};">${esc(b.label)}</span>
+                <span class="mod-bis-alt">Alt: ${esc(b.alt)}</span>
+              </div>
+              <div class="mod-bis-best">${esc(b.best)}</div>
+              <div class="mod-bis-sum">${esc(b.summary)}</div>
+              <div class="mod-bis-note">${esc(b.note)}</div>
+            </button>
+          `
+          ).join("")}
+        </div>
+      </div>
+    `;
+
+    const renderRows = (pool, qStr) => {
+      const f = qStr.trim().toLowerCase();
+      const shown = MODIFIERS.filter((m) => {
+        if (pool !== "all" && m.pool !== pool) return false;
+        if (!f) return true;
+        if (m.name.toLowerCase().includes(f) || m.pool.toLowerCase().includes(f)) return true;
+        return Object.keys(m.stats || {}).some((k) => k.toLowerCase().includes(f));
+      });
+      if (!shown.length) return '<tr><td colspan="5" class="empty-note">No matching modifiers.</td></tr>';
+      return shown
+        .map((m) => {
+          const tierStr = m.tier > 0 ? `+${m.tier}` : String(m.tier);
+          const tierCls = m.tier > 0 ? "mod-pos" : m.tier < 0 ? "mod-neg" : "mod-zero";
+          const valCls = m.val.startsWith("+") ? "mod-pos" : m.val.startsWith("-") ? "mod-neg" : "mod-zero";
+          return `
+            <tr>
+              <td><strong style="color:${m.bis ? "var(--gold)" : "#fff"};text-shadow:var(--outline);">${esc(m.name)}</strong>${m.bis ? '<span class="mod-bis-tag">BiS</span>' : ""}</td>
+              <td><span class="mod-pool-pill">${esc(m.pool)}</span></td>
+              <td>${formatModifierStatsHtml(m.stats)}</td>
+              <td class="${tierCls}">${tierStr}</td>
+              <td class="${valCls}">${esc(m.val)}</td>
+            </tr>
+          `;
+        })
+        .join("");
+    };
+
+    const tableHtml = `
+      <div class="section" id="modTableSection">
+        <div class="section-head">
+          <span class="section-title">All Reforge Modifiers</span>
+          <div class="used-controls">
+            <input type="search" id="modFilterInput" class="used-filter" value="${esc(filterText)}" placeholder="Filter prefix or stat...">
+          </div>
+        </div>
+        <div class="card">
+          <div class="mod-toolbar">
+            <div class="subtabs" id="modPoolTabs" role="tablist" style="flex-wrap:wrap;">
+              ${poolDefs
+                .map(
+                  ([key, lbl]) =>
+                    `<button type="button" role="tab" aria-selected="${key === activePool}" class="subtab ${key === activePool ? "active" : ""}" data-mpool="${key}">${lbl} (${poolCounts[key] || 0})</button>`
+                )
+                .join("")}
+            </div>
+          </div>
+          <table class="data-table">
+            <thead>
+              <tr><th>Prefix</th><th>Pool</th><th>Stat Modifiers</th><th>Tier</th><th>Value %</th></tr>
+            </thead>
+            <tbody id="modTableBody">${renderRows(activePool, filterText)}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    el.detailBody.innerHTML = heroHtml + bisHtml + tableHtml;
+    el.detailBody.scrollTop = 0;
+
+    const poolTabs = document.getElementById("modPoolTabs");
+    const filterInput = document.getElementById("modFilterInput");
+    const tbody = document.getElementById("modTableBody");
+
+    const syncTable = () => {
+      if (tbody) tbody.innerHTML = renderRows(activePool, filterText);
+      if (poolTabs) {
+        for (const b of poolTabs.querySelectorAll("[data-mpool]")) {
+          const on = b.dataset.mpool === activePool;
+          b.classList.toggle("active", on);
+          b.setAttribute("aria-selected", String(on));
+        }
+      }
+    };
+
+    if (poolTabs) {
+      poolTabs.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-mpool]");
+        if (!btn) return;
+        activePool = btn.dataset.mpool;
+        syncTable();
+      });
+    }
+    if (filterInput) {
+      filterInput.addEventListener("input", (e) => {
+        filterText = e.target.value;
+        syncTable();
+      });
+    }
+    for (const card of el.detailBody.querySelectorAll("[data-mod-pool]")) {
+      card.addEventListener("click", () => {
+        activePool = card.dataset.modPool;
+        filterText = "";
+        if (filterInput) filterInput.value = "";
+        syncTable();
+        const sec = document.getElementById("modTableSection");
+        if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
       });
     }
   }
@@ -1113,6 +1375,11 @@
       useParts.push(`<span>Used in <strong>${uses.length}</strong> recipe${uses.length === 1 ? "" : "s"}:</span>${topUses}${more}`);
     }
 
+    const bestMod = getBestModifierForItem(item);
+    const bestModRow = bestMod
+      ? `<div class="ov-row"><div class="ov-lbl">Best Reforge</div><div class="ov-val"><button type="button" class="ov-inline-chip reforge-chip" data-ref-modifiers="${esc(bestMod.pool)}"><span>⚒ ${esc(bestMod.best)}</span></button><span style="color:var(--muted);font-size:12px;">Alt: ${esc(bestMod.alt)}</span></div></div>`
+      : "";
+
     return `
       <div class="section">
         <div class="section-head"><span class="section-title">Overview</span></div>
@@ -1122,6 +1389,7 @@
             <div class="ov-row"><div class="ov-lbl">What It Is</div><div class="ov-val">${esc(roleWithStat)}</div></div>
             <div class="ov-row"><div class="ov-lbl">Crafting Bench</div><div class="ov-val">${benchValHtml}</div></div>
             <div class="ov-row"><div class="ov-lbl">How to Get</div><div class="ov-val">${getParts.join("")}</div></div>
+            ${bestModRow}
             ${useParts.length ? `<div class="ov-row"><div class="ov-lbl">Primary Use</div><div class="ov-val">${useParts.join("")}</div></div>` : ""}
           </div>
         </div>
@@ -1649,6 +1917,9 @@
       if (e.target.closest("#landingSpotBtn")) { TD.openSpotlight(); return; }
       if (e.target.closest("#landingGridBtn")) { TD.setView("grid"); return; }
       if (e.target.closest("#landingGraphBtn")) { TD.setView("graph", { itemName: "Zenith" }); return; }
+      if (e.target.closest("#landingModsBtn")) { openModifiersPage({ pool: "all" }); return; }
+      const refModBtn = e.target.closest("[data-ref-modifiers]");
+      if (refModBtn) { openModifiersPage({ pool: refModBtn.dataset.refModifiers || "all" }); return; }
       if (e.target.closest("#embedCollapseBtn") && activeEmbedGraph) {
         activeEmbedGraph.collapseAll();
         return;
@@ -1783,7 +2054,8 @@
         location.hash.startsWith("#item=") ||
         location.hash.startsWith("#boss=") ||
         location.hash.startsWith("#npc=") ||
-        location.hash.startsWith("#event=")
+        location.hash.startsWith("#event=") ||
+        location.hash.startsWith("#ref=")
       ) {
         history.replaceState(null, "", location.pathname + location.search);
       }
@@ -1809,12 +2081,14 @@
     selectBoss,
     selectNpc,
     selectEvent,
+    openModifiersPage,
     updateNavUi,
     updateKbFocus,
     renderLanding,
     renderBossDetail,
     renderNpcDetail,
     renderEventDetail,
+    renderModifiersPage,
     renderDetail,
     initFilterPills,
     initWiki,

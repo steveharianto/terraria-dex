@@ -103,6 +103,8 @@
   const BOSSES = DATA.bosses || [];
   const NPCS = DATA.npcs || [];
   const EVENTS = DATA.events || [];
+  const BEST_MODIFIERS = DATA.bestModifiers || [];
+  const MODIFIERS = DATA.modifiers || [];
   const ARMOR_SETS = DATA.armorSets || {};
   const ANY_GROUPS = DATA.anyGroups || {};
 
@@ -855,6 +857,93 @@
     return { parsed, results };
   }
 
+  function getBestModifierForItem(item) {
+    if (!item) return null;
+    const name = item.name || "";
+    const st = item.st || {};
+    if (item.cat === "accessories") {
+      return { best: "Warding / Menacing", alt: "Lucky · Violent · Quick", pool: "accessory" };
+    }
+    if (item.cat === "tools" && (st.pick || st.axe || st.hammer)) {
+      if (/\b(drill|chainsaw|jackhammer|drax)\b/i.test(name)) {
+        return { best: "Godly / Demonic", alt: "Ruthless", pool: "universal" };
+      }
+      return { best: "Light", alt: "Legendary", pool: "melee" };
+    }
+    if (item.cat !== "weapons") return null;
+    const cls = (st.cls || "").toLowerCase();
+    const zeroKb = st.kb !== undefined && Number(st.kb) <= 0;
+    if (cls === "summon") {
+      if (/\b(whip|snapthorn|spinal tap|firecracker|durendal|dark harvest|morning star|kaleidoscope)\b/i.test(name)) {
+        return { best: "Legendary", alt: "Godly", pool: "melee" };
+      }
+      return { best: "Ruthless", alt: "Mythical", pool: "universal" };
+    }
+    if (cls === "ranged") {
+      if (zeroKb) return { best: "Demonic / Rapid", alt: "Deadly", pool: "ranged" };
+      return { best: "Unreal", alt: "Demonic", pool: "ranged" };
+    }
+    if (cls === "magic") {
+      if (zeroKb) return { best: "Demonic / Mystic", alt: "Masterful", pool: "magic" };
+      return { best: "Mythical", alt: "Demonic", pool: "magic" };
+    }
+    if (cls === "melee") {
+      if (
+        name !== "Terrarian" &&
+        /\b(yoyo|yo-yo|boomerang|chakram|glaive|spear|lance|pike|trident|naginata|halberd|flail|mace|ball o' hurt|meatball|sunfury|dao of pow|drippler crippler|flower pow|flairon|amarok|hel-fire|kraken|eye of cthulhu|code 1|code 2|cascade|chik|format:c|gradient|hive-five|malaise|rally|red's throw|valkyrie|wooden yoyo|yelets|amazon|artery)\b/i.test(name)
+      ) {
+        return { best: "Godly", alt: "Demonic", pool: "universal" };
+      }
+      if (zeroKb) return { best: "Godly / Demonic", alt: "Ruthless", pool: "universal" };
+      return { best: "Legendary", alt: "Godly", pool: "melee" };
+    }
+    return { best: "Godly / Demonic", alt: "Ruthless", pool: "universal" };
+  }
+
+  function searchModifiers(rawQuery) {
+    const q = (rawQuery || "").trim().toLowerCase();
+    if (!q || q.startsWith("!") || q.startsWith("$") || q.startsWith("~") || q.startsWith("@") || q.startsWith("#")) {
+      return [];
+    }
+    const out = [];
+    if (
+      "reforge".includes(q) ||
+      "reforging".includes(q) ||
+      "modifiers".includes(q) ||
+      "prefixes".includes(q) ||
+      q.includes("reforg") ||
+      q.includes("modif") ||
+      q.includes("prefix")
+    ) {
+      out.push({
+        kind: "ref",
+        data: { id: "modifiers", name: "Modifiers & Reforging Table", pool: "all", q: "" },
+        score: 960,
+      });
+    }
+    const seenMod = new Set();
+    for (const m of MODIFIERS) {
+      const low = m.name.toLowerCase();
+      if (low === q || (q.length >= 3 && low.startsWith(q))) {
+        const key = `${m.name}|${m.pool}`;
+        if (seenMod.has(key)) continue;
+        seenMod.add(key);
+        out.push({
+          kind: "ref",
+          data: {
+            id: "modifiers",
+            name: `${m.name} (${m.pool})`,
+            mod: m,
+            pool: m.pool,
+            q: m.name,
+          },
+          score: low === q ? 940 : 620,
+        });
+      }
+    }
+    return out;
+  }
+
   window.TerrariaDex = {
     // Constants & datasets
     CATEGORIES,
@@ -867,6 +956,8 @@
     BOSSES,
     NPCS,
     EVENTS,
+    BEST_MODIFIERS,
+    MODIFIERS,
     ARMOR_SETS,
     ANY_GROUPS,
     // Indexes
@@ -917,5 +1008,7 @@
     scoreMeta,
     matchesSource,
     queryItemsAndBosses,
+    getBestModifierForItem,
+    searchModifiers,
   };
 })();

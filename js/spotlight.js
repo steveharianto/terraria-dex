@@ -18,6 +18,7 @@
     pickPrimaryRecipe,
     getQuickHint,
     queryItemsAndBosses,
+    searchModifiers,
     esc,
     spriteHtml,
     rarityClass,
@@ -104,6 +105,8 @@
       totalMatches = entries.length;
     } else {
       const { results } = queryItemsAndBosses(raw, { cat: "all", src: "any", prog: "all" });
+      const modHits = searchModifiers ? searchModifiers(raw) : [];
+      if (modHits.length) results.push(...modHits);
       results.sort((a, b) => {
         if (b.score !== a.score) return b.score - a.score;
         if (a.kind !== b.kind) return a.kind === "boss" ? -1 : 1;
@@ -137,6 +140,38 @@
         .map((entry, i) => {
         const isAct = i === spotState.idx;
         const active = isAct ? " active" : "";
+        if (entry.kind === "ref") {
+          const r = entry.data;
+          const m = r.mod;
+          const statSummary = m
+            ? Object.entries(m.stats || {})
+                .map(([k, v]) => {
+                  const sign = v > 0 ? "+" : "";
+                  if (k === "def") return `${sign}${v} DEF`;
+                  if (k === "maxMana") return `${sign}${v} Max Mana`;
+                  if (k === "mspd") return `${sign}${v}% Move`;
+                  if (k === "aspd") return `${sign}${v}% Melee Spd`;
+                  return `${sign}${v}% ${k.toUpperCase()}`;
+                })
+                .join(" · ")
+            : "All 83 weapon & accessory prefixes + Best-in-Slot by class";
+          return `
+            <button type="button" role="option" aria-selected="${isAct}" class="spot-row${active}" data-sidx="${i}">
+              <span class="sprite-box" style="color:var(--gold);font-size:16px;">⚒</span>
+              <span class="row-main">
+                <div class="spot-row-head">
+                  <span class="row-title" style="display:flex;align-items:center;gap:6px;color:var(--gold);">
+                    <span>${esc(m ? m.name : r.name)}</span>
+                    <span class="mod-pool-pill">${esc(m ? m.pool : "REF")}</span>
+                    ${m?.bis ? '<span class="mod-bis-tag">BiS</span>' : ""}
+                  </span>
+                  <span class="stat-chip">${esc(m ? m.val : "83 prefixes")}</span>
+                </div>
+                <div class="spot-row-line">${esc(statSummary)}</div>
+              </span>
+            </button>
+          `;
+        }
         if (entry.kind === "boss") {
           const b = entry.data;
           return `
@@ -223,6 +258,31 @@
     spotState.previewEntry = entry;
     el.spotShell.classList.add("split-open");
     el.spotPreview.classList.remove("hidden");
+
+    if (entry.kind === "ref") {
+      const r = entry.data;
+      const m = r.mod;
+      el.spotPreview.innerHTML = `
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="hero-sprite" style="width:48px;height:48px;font-size:22px;color:var(--gold);">⚒</div>
+          <div>
+            <div style="font-size:16px;font-weight:800;color:var(--gold);text-shadow:var(--outline);">${esc(m ? `${m.name} Modifier` : "Modifiers & Reforging Table")}</div>
+            <div style="font-size:12px;color:var(--muted);">${esc(m ? `${m.pool.toUpperCase()} pool · Value ${m.val}` : "Goblin Tinkerer Reforging Reference")}</div>
+          </div>
+        </div>
+        <div style="font-size:13px;color:var(--muted);">${
+          m
+            ? esc(
+                Object.entries(m.stats || {})
+                  .map(([k, v]) => `${v > 0 ? "+" : ""}${v}${k === "def" ? " DEF" : k === "maxMana" ? " Max Mana" : `% ${k.toUpperCase()}`}`)
+                  .join(" · ")
+              )
+            : "Compare all 83 weapon, tool, and accessory modifiers plus Best-in-Slot picks per class."
+        }</div>
+        <button type="button" class="t-btn active" data-sopen="1" style="justify-content:center;">Open Reforging Table (Enter)</button>
+      `;
+      return;
+    }
 
     if (entry.kind === "boss") {
       const b = entry.data;
@@ -357,6 +417,11 @@
     closeSpotlight(false);
     if (entry.kind === "item" && state.view === "graph") {
       TD.fullGraph.recenter(entry.data.name);
+      return;
+    }
+    if (entry.kind === "ref") {
+      TD.setView("wiki", { skipHash: true });
+      TD.openModifiersPage({ pool: entry.data.pool || "all", q: entry.data.q || "" });
       return;
     }
     TD.setView("wiki", { skipHash: true });
