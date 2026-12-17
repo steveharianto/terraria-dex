@@ -1,0 +1,293 @@
+/* TerrariaDex — Keyboard-First Spotlight Search Overlay */
+(() => {
+  "use strict";
+
+  const TD = window.TerrariaDex;
+  if (!TD) return;
+
+  const {
+    ICONIC_ITEMS,
+    byName,
+    usedIn,
+    state,
+    el,
+    saveJson,
+    standardRecipes,
+    pickPrimaryRecipe,
+    getQuickHint,
+    queryItemsAndBosses,
+    esc,
+    spriteHtml,
+    rarityClass,
+    primaryStatChip,
+  } = TD;
+
+  const spotState = {
+    open: false,
+    results: [],
+    idx: 0,
+    previewEntry: null,
+  };
+
+  function recordRecentQuery(q) {
+    const clean = q.trim();
+    if (!clean) return;
+    state.recentQueries = [
+      clean,
+      ...state.recentQueries.filter((x) => x.toLowerCase() !== clean.toLowerCase()),
+    ].slice(0, 8);
+    saveJson("td_recent_queries", state.recentQueries);
+  }
+
+  function openSpotlight(initialQuery) {
+    spotState.open = true;
+    spotState.previewEntry = null;
+    el.spotShell.classList.remove("split-open");
+    el.spotPreview.classList.add("hidden");
+    el.spotBackdrop.classList.remove("hidden");
+    if (typeof initialQuery === "string") el.spotInput.value = initialQuery;
+    renderSpotlight();
+    setTimeout(() => {
+      el.spotInput.focus();
+      el.spotInput.select();
+    }, 10);
+  }
+
+  function closeSpotlight() {
+    spotState.open = false;
+    el.spotBackdrop.classList.add("hidden");
+  }
+
+  // O(1) active row update without re-querying or rebuilding the DOM list
+  function syncSpotlightActiveRow() {
+    const prev = el.spotList.querySelector(".spot-row.active");
+    if (prev) prev.classList.remove("active");
+    const next = el.spotList.querySelector(`.spot-row[data-sidx="${spotState.idx}"]`);
+    if (next) {
+      next.classList.add("active");
+      next.scrollIntoView({ block: "nearest" });
+    }
+  }
+
+  function renderSpotlight() {
+    const raw = el.spotInput.value;
+    el.spotClearBtn.classList.toggle("hidden", !raw);
+
+    if (!raw.trim() && state.recentQueries.length) {
+      el.spotRecent.classList.remove("hidden");
+      el.spotRecent.innerHTML =
+        '<span class="spot-hint-lbl">Recent</span>' +
+        state.recentQueries.map((rq) => `<button type="button" class="op-chip" data-srec="${esc(rq)}">${esc(rq)}</button>`).join("");
+    } else {
+      el.spotRecent.classList.add("hidden");
+    }
+
+    let entries = [];
+    if (!raw.trim()) {
+      entries = ICONIC_ITEMS.map((n) => byName.get(n)).filter(Boolean).map((it) => ({ kind: "item", data: it, score: 1 }));
+    } else {
+      const { results } = queryItemsAndBosses(raw, { cat: "all", src: "any", prog: "all" });
+      results.sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        if (a.kind !== b.kind) return a.kind === "boss" ? -1 : 1;
+        if (a.kind === "item" && b.kind === "item" && b.data.r !== a.data.r) return b.data.r - a.data.r;
+        return a.data.name.localeCompare(b.data.name);
+      });
+      entries = results.slice(0, 36);
+    }
+
+    spotState.results = entries;
+    if (spotState.idx >= entries.length) spotState.idx = 0;
+
+    if (!entries.length) {
+      el.spotList.innerHTML = '<div class="empty-note">No matches. Try <code>@anvil</code>, <code>#melee</code>, or <code>!plantera</code>.</div>';
+      return;
+    }
+
+    el.spotList.innerHTML = entries
+      .map((entry, i) => {
+        const active = i === spotState.idx ? " active" : "";
+        if (entry.kind === "boss") {
+          const b = entry.data;
+          return `
+            <button type="button" class="spot-row${active}" data-sidx="${i}">
+              <span class="sprite-box">${spriteHtml(b)}</span>
+              <span class="row-main">
+                <div class="spot-row-head">
+                  <span class="row-title" style="display:flex;align-items:center;gap:6px;">
+                    <span>${esc(b.name)}</span>
+                    <span class="boss-pill">${esc(b.tier)}</span>
+                  </span>
+                  ${b.hp ? `<span class="stat-chip boss-hp">${esc(b.hp.split(" / ")[0])} HP</span>` : ""}
+                </div>
+                <div class="spot-row-line">${esc(b.shortSpawn)}</div>
+              </span>
+            </button>
+          `;
+        }
+        const it = entry.data;
+        const rec = pickPrimaryRecipe(it);
+        const ingChips = rec
+          ? `<div class="spot-ing-chips">${rec.ings
+              .slice(0, 4)
+              .map(([n, q]) => `<span class="spot-mini-chip">${q}× ${esc(n)}</span>`)
+              .join("")}${rec.ings.length > 4 ? `<span class="spot-mini-chip">+${rec.ings.length - 4} more</span>` : ""}</div>`
+          : "";
+        return `
+          <button type="button" class="spot-row${active}" data-sidx="${i}">
+            <span class="sprite-box">${spriteHtml(it)}</span>
+            <span class="row-main">
+              <div class="spot-row-head">
+                <span class="row-title ${rarityClass(it.r)}">${esc(it.name)}</span>
+                ${primaryStatChip(it)}
+              </div>
+              <div class="spot-row-line">${esc(getQuickHint(it.name))}</div>
+              ${ingChips}
+            </span>
+          </button>
+        `;
+      })
+      .join("");
+  }
+
+  function renderSpotPreview(entry) {
+    if (!entry) return;
+    spotState.previewEntry = entry;
+    el.spotShell.classList.add("split-open");
+    el.spotPreview.classList.remove("hidden");
+
+    if (entry.kind === "boss") {
+      const b = entry.data;
+      el.spotPreview.innerHTML = `
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="hero-sprite boss-sprite" style="width:48px;height:48px;">${spriteHtml(b, b.name, true)}</div>
+          <div>
+            <div style="font-size:16px;font-weight:800;color:var(--boss);text-shadow:var(--outline);">${esc(b.name)}</div>
+            <div style="font-size:12px;color:var(--muted);">${esc(b.biome)} · ${esc(b.time)}</div>
+          </div>
+        </div>
+        <div style="font-size:13px;">${esc(b.shortSpawn)}</div>
+        ${
+          b.summonItems?.length
+            ? `<div style="display:flex;flex-wrap:wrap;gap:5px;">${b.summonItems
+                .map((sn) => `<button type="button" class="spot-drill-chip" data-sdrill="${esc(sn)}">${esc(sn)}</button>`)
+                .join("")}</div>`
+            : ""
+        }
+        <button type="button" class="t-btn active" data-sopen="1" style="justify-content:center;">Open Full Boss Page (Enter)</button>
+      `;
+      return;
+    }
+
+    const it = entry.data;
+    const std = standardRecipes(it);
+    const uses = usedIn.get(it.name) || [];
+    el.spotPreview.innerHTML = `
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div class="hero-sprite" style="width:48px;height:48px;">${spriteHtml(it, it.name, true)}</div>
+        <div style="min-width:0;flex:1;">
+          <div style="font-size:16px;font-weight:800;text-shadow:var(--outline);" class="${rarityClass(it.r)}">${esc(it.name)}</div>
+          <div style="margin-top:3px;">${primaryStatChip(it)}</div>
+        </div>
+      </div>
+      ${
+        std.length
+          ? `<div>
+              <div class="cond-lbl" style="margin-bottom:5px;">Craft @ ${esc(std[0].st)} (Tab / Enter to drill)</div>
+              <div style="display:flex;flex-wrap:wrap;gap:5px;">
+                ${std[0].ings.map(([n, q]) => `<button type="button" class="spot-drill-chip" data-sdrill="${esc(n)}">${q}× ${esc(n)}</button>`).join("")}
+              </div>
+            </div>`
+          : `<div style="font-size:12.5px;color:var(--muted);">${esc(getQuickHint(it.name))}</div>`
+      }
+      ${it.drops?.length ? `<div><div class="cond-lbl" style="margin-bottom:4px;">Top Drops</div>${it.drops.slice(0, 4).map((d) => `<div style="font-size:12px;">• ${esc(d.src)} (${esc(d.rate)})</div>`).join("")}</div>` : ""}
+      ${
+        uses.length
+          ? `<div>
+              <div class="cond-lbl" style="margin-bottom:4px;">Used in (${uses.length})</div>
+              <div style="display:flex;flex-wrap:wrap;gap:4px;">
+                ${uses.slice(0, 8).map((u) => `<button type="button" class="spot-drill-chip" data-sdrill="${esc(u.item.name)}">${esc(u.item.name)}</button>`).join("")}
+              </div>
+            </div>`
+          : ""
+      }
+      <button type="button" class="t-btn active" data-sopen="1" style="justify-content:center;">Open Full Wiki Page (Enter)</button>
+    `;
+  }
+
+  function openSpotlightSelection(entry) {
+    if (!entry) return;
+    recordRecentQuery(el.spotInput.value);
+    closeSpotlight();
+    if (entry.kind === "item" && state.view === "graph") {
+      TD.fullGraph.recenter(entry.data.name);
+      return;
+    }
+    TD.setView("wiki", { skipHash: true });
+    TD.selectEntry(entry.kind, entry.data);
+  }
+
+  function initSpotlight() {
+    el.openSpotlightBtn.addEventListener("click", () => openSpotlight());
+    el.spotBackdrop.addEventListener("click", (e) => {
+      if (e.target === el.spotBackdrop) closeSpotlight();
+    });
+    el.spotClearBtn.addEventListener("click", () => {
+      el.spotInput.value = "";
+      spotState.idx = 0;
+      renderSpotlight();
+      el.spotInput.focus();
+    });
+    el.spotInput.addEventListener("input", () => {
+      spotState.idx = 0;
+      renderSpotlight();
+    });
+    el.spotHints.addEventListener("click", (e) => {
+      const chip = e.target.closest("[data-op]");
+      if (!chip) return;
+      const op = chip.dataset.op;
+      el.spotInput.value = op === "!" ? "!" : `${op} `;
+      spotState.idx = 0;
+      renderSpotlight();
+      el.spotInput.focus();
+    });
+    el.spotRecent.addEventListener("click", (e) => {
+      const chip = e.target.closest("[data-srec]");
+      if (!chip) return;
+      el.spotInput.value = chip.dataset.srec;
+      spotState.idx = 0;
+      renderSpotlight();
+      el.spotInput.focus();
+    });
+    el.spotList.addEventListener("click", (e) => {
+      const row = e.target.closest("[data-sidx]");
+      if (!row) return;
+      openSpotlightSelection(spotState.results[Number(row.dataset.sidx)]);
+    });
+    el.spotPreview.addEventListener("click", (e) => {
+      if (e.target.closest("[data-sopen]")) {
+        openSpotlightSelection(spotState.previewEntry);
+        return;
+      }
+      const drill = e.target.closest("[data-sdrill]");
+      if (drill) {
+        el.spotInput.value = drill.dataset.sdrill;
+        spotState.idx = 0;
+        renderSpotlight();
+        if (spotState.results.length) renderSpotPreview(spotState.results[0]);
+        el.spotInput.focus();
+      }
+    });
+  }
+
+  Object.assign(TD, {
+    spotState,
+    openSpotlight,
+    closeSpotlight,
+    renderSpotlight,
+    syncSpotlightActiveRow,
+    renderSpotPreview,
+    openSpotlightSelection,
+    initSpotlight,
+  });
+})();

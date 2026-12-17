@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TerrariaDex — Clean Recipes, Sources &amp; Stats</title>
+  <meta name="description" content="Fast, zero-fluff Terraria reference wiki covering 6,138 items, 34 bosses, interactive crafting graphs, progression grid, and exact stats.">
+  <meta name="theme-color" content="#141b3d">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="TerrariaDex — Clean Recipes, Sources &amp; Stats">
+  <meta property="og:description" content="Fast, zero-fluff Terraria wiki with Spotlight search, interactive crafting graphs, and a stage-by-class progression grid.">
+  <meta property="og:url" content="https://steveharianto.github.io/terrariadex/">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='30' height='30' x='1' y='1' rx='6' fill='%232c3b78' stroke='%23141b3d' stroke-width='2'/%3E%3Cpath d='M16 5l10 11-10 11L6 16z' fill='%23facc15' stroke='%23141b3d' stroke-width='2'/%3E%3Cpath d='M16 10l5 6-5 6-5-6z' fill='%232c3b78'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://terraria.wiki.gg" crossorigin>
+
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/wiki.css">
+  <link rel="stylesheet" href="css/graph.css">
+  <link rel="stylesheet" href="css/grid.css">
+  <link rel="stylesheet" href="css/spotlight.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar t-panel">
+      <div class="brand" id="brandHome" title="Home / Reset view">
+        <span class="brand-mark" aria-hidden="true">◈</span>
+        <span class="brand-name">TerrariaDex</span>
+        <span class="brand-count" id="totalBadge">…</span>
+      </div>
+
+      <nav class="mode-tabs" aria-label="Primary views">
+        <button type="button" class="mode-tab active" data-view="wiki">Wiki</button>
+        <button type="button" class="mode-tab" data-view="grid">Progression Grid</button>
+        <button type="button" class="mode-tab" data-view="graph">Crafting Graph</button>
+      </nav>
+
+      <div class="search-wrap">
+        <span class="search-icon" aria-hidden="true">⌕</span>
+        <input
+          id="searchInput"
+          type="search"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Search items, @bench, #melee, !boss..."
+          aria-label="Search Terraria items"
+        >
+        <button id="clearSearchBtn" class="icon-btn hidden" title="Clear search (Esc)" aria-label="Clear search">✕</button>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="openSpotlightBtn" class="t-btn spot-trigger" type="button" title="Open Spotlight Search (Ctrl+K or /)">
+          <span aria-hidden="true">⌕</span>
+          <span>Spotlight</span>
+          <kbd class="kbd-hint">Ctrl+K</kbd>
+        </button>
+        <button id="watchlistBtn" class="t-btn" type="button" aria-expanded="false">
+          <span aria-hidden="true">★</span>
+          <span>Pinned</span>
+          <span class="count-pill" id="watchlistCount">0</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- View 1: Wiki Explorer -->
+    <div id="wikiView" class="view-shell">
+      <section class="filter-bar t-panel-flat" id="filterBar" aria-label="Filters">
+        <div class="filter-row cat-row" id="catFilters" role="tablist" aria-label="Category filter"></div>
+
+        <div class="filter-controls">
+          <div class="seg-group" id="srcFilters" aria-label="Source filter"></div>
+
+          <div class="seg-group" id="progFilters" aria-label="Progression filter">
+            <button class="seg-btn active" data-prog="all" type="button">All</button>
+            <button class="seg-btn" data-prog="pre" type="button">Pre-HM</button>
+            <button class="seg-btn" data-prog="hm" type="button">Hardmode</button>
+          </div>
+
+          <label class="sort-wrap">
+            <span class="sort-lbl">Sort</span>
+            <select id="sortSelect" aria-label="Sort items">
+              <option value="relevance">Relevance</option>
+              <option value="damage">Damage ↓</option>
+              <option value="defense">Defense ↓</option>
+              <option value="rarity">Rarity ↓</option>
+              <option value="name">Name A–Z</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <main class="workspace" id="workspace">
+        <aside class="list-pane" id="listPane" aria-label="Item results">
+          <div class="list-meta">
+            <span id="resultCount">Loading…</span>
+            <button id="resetFiltersBtn" class="text-btn hidden" type="button">Reset filters</button>
+          </div>
+          <div id="itemList" class="item-list" role="listbox" aria-label="Items"></div>
+        </aside>
+
+        <section class="detail-pane" id="detailPane" aria-live="polite">
+          <div class="detail-nav" id="detailNav">
+            <div class="nav-left">
+              <button id="mobileBackBtn" class="t-btn nav-btn mobile-only" type="button">← List</button>
+              <button id="backBtn" class="t-btn nav-btn" type="button" title="Back (Alt+Left)" disabled>←</button>
+              <button id="fwdBtn" class="t-btn nav-btn" type="button" title="Forward" disabled>→</button>
+              <nav id="breadcrumbs" class="breadcrumbs" aria-label="Recent items"></nav>
+            </div>
+            <div class="nav-right" id="detailActions"></div>
+          </div>
+
+          <div id="detailBody" class="detail-body"></div>
+        </section>
+      </main>
+    </div>
+
+    <!-- View 2: Progression Grid -->
+    <section id="gridView" class="view-shell hidden" aria-label="Progression Grid">
+      <div class="pg-topbar t-panel-flat">
+        <div class="pg-title-wrap">
+          <h2>Progression Grid</h2>
+          <span class="pill-approx">≈ by rarity</span>
+          <span class="pg-sub">Best weapons per class, armor sets, and accessories at each stage</span>
+        </div>
+        <div class="pg-controls">
+          <label class="sort-wrap">
+            <span class="sort-lbl">Highlight stage</span>
+            <select id="pgStageSelect" aria-label="Highlight progression stage"></select>
+          </label>
+        </div>
+      </div>
+
+      <div id="pgMatrixWrap" class="pg-matrix-wrap">
+        <table class="pg-matrix">
+          <thead>
+            <tr>
+              <th class="pg-col-stage" scope="col">Stage / Boss Gates</th>
+              <th class="pg-col-melee" scope="col">
+                <div class="pg-col-hdr"><span class="pg-col-title">Melee</span><span class="pg-col-sub">by DMG</span></div>
+              </th>
+              <th class="pg-col-ranged" scope="col">
+                <div class="pg-col-hdr"><span class="pg-col-title">Ranged</span><span class="pg-col-sub">by DMG</span></div>
+              </th>
+              <th class="pg-col-magic" scope="col">
+                <div class="pg-col-hdr"><span class="pg-col-title">Magic</span><span class="pg-col-sub">by DMG</span></div>
+              </th>
+              <th class="pg-col-summon" scope="col">
+                <div class="pg-col-hdr"><span class="pg-col-title">Summon</span><span class="pg-col-sub">by DMG</span></div>
+              </th>
+              <th class="pg-col-armor" scope="col">
+                <div class="pg-col-hdr"><span class="pg-col-title">Armor Sets</span><span class="pg-col-sub">by DEF</span></div>
+              </th>
+              <th class="pg-col-acc" scope="col">
+                <div class="pg-col-hdr"><span class="pg-col-title">Accessories</span><span class="pg-col-sub">by DEF / FX</span></div>
+              </th>
+            </tr>
+          </thead>
+          <tbody id="pgMatrixBody"></tbody>
+        </table>
+      </div>
+
+      <aside id="pgDrawer" class="pg-drawer t-panel hidden" aria-label="Quick item detail">
+        <div class="drawer-head">
+          <h3 id="pgDrawerTitle">Detail</h3>
+          <button id="pgDrawerClose" class="icon-btn" type="button" aria-label="Close detail">✕</button>
+        </div>
+        <div id="pgDrawerBody" class="pg-drawer-body"></div>
+      </aside>
+    </section>
+
+    <!-- View 3: Fullscreen Crafting Graph -->
+    <section id="graphView" class="view-shell hidden" aria-label="Crafting Graph">
+      <div class="graph-bar t-panel-flat">
+        <div class="graph-jump-wrap">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input id="graphJumpInput" type="search" autocomplete="off" spellcheck="false" placeholder="Jump to any item..." aria-label="Jump to item in graph">
+          <div id="graphJumpDd" class="graph-jump-dd"></div>
+        </div>
+
+        <button id="graphBackBtn" class="t-btn nav-btn" type="button" disabled>← Back</button>
+        <nav id="graphCrumbs" class="breadcrumbs" aria-label="Graph trail"></nav>
+
+        <div class="graph-legend">
+          <span class="leg-item"><span class="leg-line craft"></span>Craft</span>
+          <span class="leg-item"><span class="leg-line used"></span>Used in</span>
+          <span class="leg-item"><span class="leg-line shim"></span>Shimmer</span>
+        </div>
+
+        <button id="graphOpenWikiBtn" class="t-btn active" type="button">Open Wiki Page →</button>
+      </div>
+
+      <div id="graphCanvasWrap" class="graph-canvas-wrap">
+        <div id="graphStage" class="graph-stage"></div>
+      </div>
+    </section>
+
+    <!-- Spotlight Search Modal -->
+    <div id="spotlightBackdrop" class="spot-backdrop hidden" role="dialog" aria-modal="true" aria-label="Spotlight Search">
+      <div id="spotShell" class="spot-shell t-panel">
+        <div class="spot-input-row">
+          <span class="spot-ico" aria-hidden="true">⌕</span>
+          <input id="spotInput" class="spot-input" type="search" autocomplete="off" spellcheck="false" placeholder="Jump to item, @anvil, #melee, !plantera..." aria-label="Spotlight search">
+          <button id="spotClearBtn" class="t-btn nav-btn hidden" type="button">Clear</button>
+          <kbd class="kbd-hint">Esc</kbd>
+        </div>
+
+        <div id="spotHints" class="spot-hints">
+          <span class="spot-hint-lbl">Operators</span>
+          <button type="button" class="op-chip" data-op="@anvil"><code>@anvil</code> station</button>
+          <button type="button" class="op-chip" data-op="@bench"><code>@bench</code> station</button>
+          <button type="button" class="op-chip" data-op="#melee"><code>#melee</code></button>
+          <button type="button" class="op-chip" data-op="#ranged"><code>#ranged</code></button>
+          <button type="button" class="op-chip" data-op="#magic"><code>#magic</code></button>
+          <button type="button" class="op-chip" data-op="#summon"><code>#summon</code></button>
+          <button type="button" class="op-chip boss" data-op="!"><code>!boss</code></button>
+        </div>
+
+        <div id="spotRecent" class="spot-recent hidden"></div>
+
+        <div id="spotWorkspace" class="spot-workspace">
+          <div id="spotList" class="spot-list" role="listbox" aria-label="Spotlight results"></div>
+          <div id="spotPreview" class="spot-preview hidden"></div>
+        </div>
+
+        <div class="spot-footer">
+          <span><kbd class="kbd-hint">↑↓</kbd> navigate</span>
+          <span><kbd class="kbd-hint">→</kbd> preview</span>
+          <span><kbd class="kbd-hint">Tab</kbd> cycle ingredients</span>
+          <span><kbd class="kbd-hint">Enter</kbd> open in Wiki</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floating In-Game Terraria Hover Tooltip -->
+    <div id="tTooltip" class="t-tooltip hidden" role="tooltip"></div>
+
+    <!-- Pinned Bookmarks Drawer -->
+    <aside id="watchlistDrawer" class="drawer t-panel hidden" aria-label="Pinned items">
+      <div class="drawer-head">
+        <h2>Pinned Items</h2>
+        <button id="closeWatchlistBtn" class="icon-btn" type="button" aria-label="Close pinned items">✕</button>
+      </div>
+      <div id="watchlistBody" class="drawer-body"></div>
+    </aside>
+
+    <!-- Any-Group Substitute Popover Modal -->
+    <div id="groupModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="groupModalTitle">
+      <div class="modal-card t-panel">
+        <div class="modal-head">
+          <h3 id="groupModalTitle">Substitutes</h3>
+          <button id="closeGroupModalBtn" class="icon-btn" type="button" aria-label="Close">✕</button>
+        </div>
+        <div id="groupModalBody" class="modal-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <script defer src="data/terraria-data.js"></script>
+  <script defer src="js/store.js"></script>
+  <script defer src="js/ui.js"></script>
+  <script defer src="js/graph.js"></script>
+  <script defer src="js/grid.js"></script>
+  <script defer src="js/spotlight.js"></script>
+  <script defer src="js/wiki.js"></script>
+  <script defer src="js/main.js"></script>
+</body>
+</html>

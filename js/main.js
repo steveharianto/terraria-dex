@@ -1,0 +1,288 @@
+/* TerrariaDex — View Router, Global Shortcuts & Application Bootstrap */
+(() => {
+  "use strict";
+
+  const TD = window.TerrariaDex;
+  if (!TD) return;
+
+  const {
+    ITEMS,
+    BOSSES,
+    bossByName,
+    bossByAlias,
+    state,
+    el,
+    resolveItemByName,
+    hideTooltip,
+    saveWatchlist,
+    renderWatchlist,
+    fullGraph,
+    spotState,
+    openSpotlight,
+    closeSpotlight,
+    renderSpotlight,
+    syncSpotlightActiveRow,
+    renderSpotPreview,
+    openSpotlightSelection,
+    ensureProgressionGridBuilt,
+    applyFilters,
+    appendListChunk,
+    selectEntry,
+    selectItem,
+    selectBoss,
+    updateNavUi,
+    updateKbFocus,
+    renderLanding,
+    initFilterPills,
+    initGraph,
+    initGrid,
+    initSpotlight,
+    initWiki,
+  } = TD;
+
+  function setView(view, opts = {}) {
+    state.view = view;
+    for (const tab of el.modeTabs) {
+      tab.classList.toggle("active", tab.dataset.view === view);
+    }
+    el.wikiView.classList.toggle("hidden", view !== "wiki");
+    el.gridView.classList.toggle("hidden", view !== "grid");
+    el.graphView.classList.toggle("hidden", view !== "graph");
+    hideTooltip();
+
+    if (view === "grid") {
+      ensureProgressionGridBuilt();
+      if (!opts.skipHash) history.replaceState(null, "", "#view=grid");
+    } else if (view === "graph") {
+      const targetName =
+        opts.itemName ||
+        (state.selected && state.selected.kind === "item" ? state.selected.data.name : null) ||
+        fullGraph.focus ||
+        "Zenith";
+      fullGraph.recenter(targetName, { force: true, skipAnim: true });
+      if (!opts.skipHash) {
+        history.replaceState(null, "", `#view=graph&item=${encodeURIComponent(fullGraph.focus)}`);
+      }
+    } else if (!opts.skipHash) {
+      if (state.selected) {
+        const pfx = state.selected.kind === "boss" ? "#boss=" : "#item=";
+        history.replaceState(null, "", `${pfx}${encodeURIComponent(state.selected.data.name)}`);
+      } else {
+        history.replaceState(null, "", location.pathname + location.search);
+      }
+    }
+  }
+
+  TD.setView = setView;
+
+  function initFromHash() {
+    const h = location.hash || "";
+    if (h.startsWith("#view=grid")) {
+      setView("grid", { skipHash: true });
+      return;
+    }
+    if (h.startsWith("#view=graph")) {
+      const m = h.match(/item=([^&]+)/);
+      setView("graph", { itemName: m ? decodeURIComponent(m[1]) : "Zenith", skipHash: true });
+      return;
+    }
+    setView("wiki", { skipHash: true });
+    const mb = h.match(/boss=([^&]+)/);
+    if (mb) {
+      const name = decodeURIComponent(mb[1]);
+      if (bossByName.has(name) || bossByAlias.has(name.toLowerCase())) {
+        selectBoss(name, { skipHash: true });
+        return;
+      }
+    }
+    const mi = h.match(/item=([^&]+)/);
+    if (mi) {
+      const name = decodeURIComponent(mi[1]);
+      if (resolveItemByName(name)) {
+        selectItem(name, { skipHash: true });
+        return;
+      }
+    }
+    renderLanding();
+  }
+
+  function initGlobalEvents() {
+    for (const tab of el.modeTabs) {
+      tab.addEventListener("click", () => setView(tab.dataset.view));
+    }
+
+    el.brandHome.addEventListener("click", () => {
+      setView("wiki", { skipHash: true });
+      history.replaceState(null, "", location.pathname + location.search);
+      renderLanding();
+    });
+
+    el.watchlistBtn.addEventListener("click", () => {
+      const closed = el.watchlistDrawer.classList.toggle("hidden");
+      el.watchlistBtn.setAttribute("aria-expanded", String(!closed));
+    });
+    el.closeWatchlistBtn.addEventListener("click", () => {
+      el.watchlistDrawer.classList.add("hidden");
+      el.watchlistBtn.setAttribute("aria-expanded", "false");
+    });
+    el.watchlistBody.addEventListener("click", (e) => {
+      const unpin = e.target.closest("[data-unpin]");
+      if (unpin) {
+        state.watchlist = state.watchlist.filter((x) => x !== unpin.dataset.unpin);
+        saveWatchlist();
+        renderWatchlist();
+        updateNavUi();
+        return;
+      }
+      const openBtn = e.target.closest("[data-open]");
+      if (openBtn) {
+        setView("wiki", { skipHash: true });
+        selectItem(openBtn.dataset.open);
+        el.watchlistDrawer.classList.add("hidden");
+      }
+    });
+
+    el.closeGroupModalBtn.addEventListener("click", () => el.groupModal.classList.add("hidden"));
+    el.groupModal.addEventListener("click", (e) => {
+      if (e.target === el.groupModal) {
+        el.groupModal.classList.add("hidden");
+        return;
+      }
+      const openBtn = e.target.closest("[data-open]");
+      if (openBtn) {
+        el.groupModal.classList.add("hidden");
+        if (state.view === "graph") fullGraph.recenter(openBtn.dataset.open);
+        else {
+          setView("wiki", { skipHash: true });
+          selectItem(openBtn.dataset.open);
+        }
+      }
+    });
+
+    // Global keyboard navigation (Spotlight + Wiki)
+    document.addEventListener("keydown", (e) => {
+      const inInput =
+        document.activeElement &&
+        (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "SELECT");
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (spotState.open) closeSpotlight();
+        else openSpotlight();
+        return;
+      }
+      if (e.key === "/" && !inInput && !spotState.open) {
+        e.preventDefault();
+        openSpotlight();
+        return;
+      }
+
+      if (spotState.open) {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          if (el.spotInput.value) {
+            el.spotInput.value = "";
+            spotState.idx = 0;
+            renderSpotlight();
+          } else {
+            closeSpotlight();
+          }
+          return;
+        }
+        if (e.key === "ArrowDown" && spotState.results.length) {
+          e.preventDefault();
+          spotState.idx = (spotState.idx + 1) % spotState.results.length;
+          syncSpotlightActiveRow();
+          return;
+        }
+        if (e.key === "ArrowUp" && spotState.results.length) {
+          e.preventDefault();
+          spotState.idx = (spotState.idx - 1 + spotState.results.length) % spotState.results.length;
+          syncSpotlightActiveRow();
+          return;
+        }
+        if (e.key === "ArrowRight" && document.activeElement === el.spotInput && spotState.results.length) {
+          if (el.spotInput.selectionStart === el.spotInput.value.length) {
+            e.preventDefault();
+            renderSpotPreview(spotState.results[spotState.idx]);
+          }
+          return;
+        }
+        if (e.key === "Tab" && !el.spotPreview.classList.contains("hidden")) {
+          const chips = Array.from(el.spotPreview.querySelectorAll(".spot-drill-chip"));
+          if (chips.length) {
+            e.preventDefault();
+            const cur = chips.indexOf(document.activeElement);
+            const next = e.shiftKey ? (cur <= 0 ? chips.length - 1 : cur - 1) : (cur + 1) % chips.length;
+            chips[next].focus();
+          }
+          return;
+        }
+        if (e.key === "Enter") {
+          if (document.activeElement && document.activeElement.classList.contains("spot-drill-chip")) {
+            e.preventDefault();
+            document.activeElement.click();
+            return;
+          }
+          if (spotState.results.length) {
+            e.preventDefault();
+            openSpotlightSelection(spotState.results[spotState.idx]);
+          }
+        }
+        return;
+      }
+
+      if (e.key === "Escape") {
+        if (!el.groupModal.classList.contains("hidden")) { el.groupModal.classList.add("hidden"); return; }
+        if (!el.watchlistDrawer.classList.contains("hidden")) { el.watchlistDrawer.classList.add("hidden"); return; }
+        if (!el.pgDrawer.classList.contains("hidden")) { el.pgDrawer.classList.add("hidden"); return; }
+        if (state.query) {
+          el.searchInput.value = "";
+          state.query = "";
+          applyFilters();
+        }
+        return;
+      }
+
+      if (e.altKey && e.key === "ArrowLeft" && state.view === "wiki" && state.histIdx > 0) {
+        e.preventDefault();
+        state.histIdx -= 1;
+        const entry = state.history[state.histIdx];
+        selectEntry(entry.kind, entry.data, { fromHistory: true });
+        return;
+      }
+
+      if (state.view === "wiki" && (document.activeElement === el.searchInput || !inInput)) {
+        if (e.key === "ArrowDown" && state.filtered.length) {
+          e.preventDefault();
+          state.kbIndex = Math.min(state.filtered.length - 1, state.kbIndex + 1);
+          if (state.kbIndex >= state.renderedCount) appendListChunk(45);
+          updateKbFocus();
+        } else if (e.key === "ArrowUp" && state.filtered.length) {
+          e.preventDefault();
+          state.kbIndex = Math.max(0, state.kbIndex - 1);
+          updateKbFocus();
+        } else if (e.key === "Enter" && document.activeElement === el.searchInput && state.filtered.length) {
+          const idx = state.kbIndex >= 0 ? state.kbIndex : 0;
+          const entry = state.filtered[idx];
+          selectEntry(entry.kind, entry.data);
+        }
+      }
+    });
+
+    window.addEventListener("hashchange", initFromHash);
+  }
+
+  // Bootstrap
+  el.totalBadge.textContent = `${ITEMS.length.toLocaleString()} items · ${BOSSES.length} bosses`;
+  initFilterPills();
+  initGraph();
+  initGrid();
+  initSpotlight();
+  initWiki();
+  initGlobalEvents();
+  saveWatchlist();
+  renderWatchlist();
+  applyFilters();
+  initFromHash();
+})();

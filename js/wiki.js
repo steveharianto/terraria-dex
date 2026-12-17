@@ -1,0 +1,1201 @@
+/* TerrariaDex — Wiki Explorer List, Landing Page, Item & Boss Detail Views */
+(() => {
+  "use strict";
+
+  const TD = window.TerrariaDex;
+  if (!TD) return;
+
+  const {
+    CATEGORIES,
+    SOURCES,
+    ICONIC_ITEMS,
+    KEY_BOSSES,
+    ITEMS,
+    BOSSES,
+    ARMOR_SETS,
+    ANY_GROUPS,
+    byName,
+    usedIn,
+    stationRecipes,
+    bossByName,
+    bossByAlias,
+    summonToBosses,
+    bossDropsMap,
+    state,
+    el,
+    resolveItemByName,
+    resolveStationItems,
+    standardRecipes,
+    shimmerRecipes,
+    buildCraftingTree,
+    collectBaseMaterials,
+    getQuickHint,
+    queryItemsAndBosses,
+    esc,
+    highlightNumbersHtml,
+    spriteHtml,
+    rarityClass,
+    useTimeLabel,
+    kbLabel,
+    primaryStatChip,
+    sourceDotsHtml,
+    formatCoinsHtml,
+    renderStationPillHtml,
+    renderIngredientRow,
+    saveWatchlist,
+    renderWatchlist,
+    openGroupModal,
+  } = TD;
+
+  let activeEmbedGraph = null;
+  function destroyEmbedGraph() {
+    if (activeEmbedGraph) {
+      activeEmbedGraph.destroy();
+      activeEmbedGraph = null;
+    }
+  }
+
+  // Filtering & chunked list rendering
+  function applyFilters() {
+    const qRaw = state.query;
+    const hasFilters = qRaw.trim() || state.cat !== "all" || state.src !== "any" || state.prog !== "all";
+    el.resetFiltersBtn.classList.toggle("hidden", !hasFilters);
+    el.clearSearchBtn.classList.toggle("hidden", !qRaw);
+
+    const { parsed, results } = queryItemsAndBosses(qRaw, { cat: state.cat, src: state.src, prog: state.prog });
+
+    if (parsed.bossOnly || state.cat === "bosses") {
+      results.sort((a, b) => {
+        if (state.sort === "name") return a.data.name.localeCompare(b.data.name);
+        if (parsed.text && b.score !== a.score) return b.score - a.score;
+        return a.data.order - b.data.order;
+      });
+    } else {
+      const sortMode = state.sort;
+      results.sort((a, b) => {
+        if (sortMode === "damage") {
+          const da = a.kind === "item" && a.data.st?.dmg ? a.data.st.dmg : -1;
+          const db = b.kind === "item" && b.data.st?.dmg ? b.data.st.dmg : -1;
+          if (db !== da) return db - da;
+        } else if (sortMode === "defense") {
+          const da = a.kind === "item" && a.data.st?.def !== undefined ? a.data.st.def : -1;
+          const db = b.kind === "item" && b.data.st?.def !== undefined ? b.data.st.def : -1;
+          if (db !== da) return db - da;
+        } else if (sortMode === "rarity") {
+          const ra = a.kind === "item" ? a.data.r : 99;
+          const rb = b.kind === "item" ? b.data.r : 99;
+          if (rb !== ra) return rb - ra;
+        } else if (sortMode === "name") {
+          return a.data.name.localeCompare(b.data.name);
+        } else {
+          if (b.score !== a.score) return b.score - a.score;
+          if (a.kind !== b.kind) return a.kind === "boss" ? -1 : 1;
+          if (a.kind === "item" && b.kind === "item" && b.data.r !== a.data.r) return b.data.r - a.data.r;
+        }
+        return a.data.name.localeCompare(b.data.name);
+      });
+    }
+
+    state.filtered = results;
+    state.kbIndex = -1;
+    renderList(true);
+  }
+
+  function renderList(resetScroll = false) {
+    const total = state.filtered.length;
+    const isBoss = state.cat === "bosses" || state.query.trim().startsWith("!");
+    el.resultCount.textContent = `${total.toLocaleString()} ${total === 1 ? (isBoss ? "boss" : "item") : (isBoss ? "bosses" : "items")}`;
+
+    if (resetScroll) {
+      el.itemList.innerHTML = "";
+      el.itemList.scrollTop = 0;
+      state.renderedCount = 0;
+    }
+    if (!total) {
+      el.itemList.innerHTML = '<div class="empty-note">No matches for the current search or filters.</div>';
+      return;
+    }
+    appendListChunk(45);
+  }
+
+  function appendListChunk(batchSize = 45) {
+    const start = state.renderedCount;
+    const end = Math.min(state.filtered.length, start + batchSize);
+    if (start >= end) return;
+
+    const frag = document.createDocumentFragment();
+    for (let i = start; i < end; i++) {
+      const entry = state.filtered[i];
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "item-row";
+      btn.dataset.idx = String(i);
+      btn.dataset.kind = entry.kind;
+      btn.dataset.name = entry.data.name;
+
+      if (state.selected && state.selected.kind === entry.kind && state.selected.data.name === entry.data.name) {
+        btn.classList.add("selected");
+      }
+      if (i === state.kbIndex) btn.classList.add("kb-focus");
+
+      if (entry.kind === "boss") {
+        const b = entry.data;
+        const baseHp = b.hp ? `${b.hp.split(" / ")[0]} HP` : b.tier;
+        btn.innerHTML = `
+          <span class="sprite-box">${spriteHtml(b, null, false, true)}</span>
+          <span class="row-main">
+            <div class="row-title" style="display:flex;align-items:center;gap:6px;">
+              <span>${esc(b.name)}</span>
+              <span class="boss-pill">${esc(b.tier)}</span>
+            </div>
+            <div class="row-sub-text">${esc(b.shortSpawn)}</div>
+          </span>
+          <span class="stat-chip boss-hp">${esc(baseHp)}</span>
+        `;
+      } else {
+        const item = entry.data;
+        const hint = getQuickHint(item.name);
+        btn.innerHTML = `
+          <span class="sprite-box">${spriteHtml(item, null, false, true)}</span>
+          <span class="row-main">
+            <div class="row-title ${rarityClass(item.r)}">${esc(item.name)}</div>
+            <div class="row-sub">${sourceDotsHtml(item)}</div>
+            ${hint ? `<div class="row-hint-line">${esc(hint)}</div>` : ""}
+          </span>
+          ${primaryStatChip(item)}
+        `;
+      }
+      frag.appendChild(btn);
+    }
+    el.itemList.appendChild(frag);
+    state.renderedCount = end;
+  }
+
+  // Selection, history & navigation bar
+  function selectEntry(kind, nameOrObj, opts = {}) {
+    let data = null;
+    if (kind === "boss") {
+      data = typeof nameOrObj === "string"
+        ? (bossByName.get(nameOrObj) || bossByAlias.get(nameOrObj.toLowerCase()))
+        : nameOrObj;
+    } else {
+      data = typeof nameOrObj === "string" ? resolveItemByName(nameOrObj) : nameOrObj;
+      if (!data && typeof nameOrObj === "string" && ANY_GROUPS[nameOrObj]) {
+        openGroupModal(nameOrObj);
+        return;
+      }
+    }
+    if (!data) return;
+
+    state.selected = { kind, data };
+    if (!opts.keepRecipeTab) state.recipeTab = "direct";
+    state.usedFilter = "";
+    state.stationFilter = "";
+    state.stationShowAll = false;
+
+    if (!opts.fromHistory) {
+      const cur = state.history[state.histIdx];
+      if (!cur || cur.kind !== kind || cur.data.name !== data.name) {
+        state.history = state.history.slice(0, state.histIdx + 1);
+        state.history.push({ kind, data });
+        if (state.history.length > 40) state.history.shift();
+        state.histIdx = state.history.length - 1;
+      }
+    }
+
+    if (!opts.skipHash && state.view === "wiki") {
+      const prefix = kind === "boss" ? "#boss=" : "#item=";
+      const nextHash = `${prefix}${encodeURIComponent(data.name)}`;
+      if (location.hash !== nextHash) history.replaceState(null, "", nextHash);
+    }
+
+    el.workspace.classList.add("mobile-detail");
+    updateNavUi();
+    if (kind === "boss") renderBossDetail(data);
+    else renderDetail();
+    syncSelectedRowClass();
+  }
+
+  function selectItem(nameOrItem, opts = {}) {
+    selectEntry("item", nameOrItem, opts);
+  }
+
+  function selectBoss(nameOrBoss, opts = {}) {
+    selectEntry("boss", nameOrBoss, opts);
+  }
+
+  function syncSelectedRowClass() {
+    const selKind = state.selected ? state.selected.kind : "";
+    const selName = state.selected ? state.selected.data.name : "";
+    for (const row of el.itemList.querySelectorAll(".item-row")) {
+      row.classList.toggle("selected", row.dataset.kind === selKind && row.dataset.name === selName);
+    }
+  }
+
+  function updateNavUi() {
+    el.backBtn.disabled = state.histIdx <= 0;
+    el.fwdBtn.disabled = state.histIdx >= state.history.length - 1;
+
+    const start = Math.max(0, state.histIdx - 5);
+    const slice = state.history.slice(start, state.histIdx + 1);
+    el.breadcrumbs.innerHTML = slice
+      .map((entry, idx) => {
+        const realIdx = start + idx;
+        const isCur = realIdx === state.histIdx;
+        const sep = idx > 0 ? '<span class="crumb-sep">›</span>' : "";
+        return `${sep}<button type="button" class="crumb-btn ${isCur ? "current" : ""}" data-hist="${realIdx}">${esc(entry.data.name)}</button>`;
+      })
+      .join("");
+
+    if (!state.selected) {
+      el.detailActions.innerHTML = "";
+      return;
+    }
+    const name = state.selected.data.name;
+    const wikiUrl = `https://terraria.wiki.gg/wiki/${encodeURIComponent(name.replace(/ /g, "_"))}`;
+    if (state.selected.kind === "boss") {
+      el.detailActions.innerHTML = `<a class="t-btn nav-btn" href="${wikiUrl}" target="_blank" rel="noopener noreferrer">Wiki ↗</a>`;
+      return;
+    }
+
+    const pinned = state.watchlist.includes(name);
+    el.detailActions.innerHTML = `
+      <button type="button" class="t-btn nav-btn" id="openInGraphBtn" title="View in Fullscreen Crafting Graph">Graph</button>
+      <button type="button" class="t-btn nav-btn ${pinned ? "active" : ""}" id="pinItemBtn">${pinned ? "★ Pinned" : "☆ Pin"}</button>
+      <a class="t-btn nav-btn" href="${wikiUrl}" target="_blank" rel="noopener noreferrer">Wiki ↗</a>
+    `;
+  }
+
+  function updateKbFocus() {
+    for (const r of el.itemList.querySelectorAll(".item-row")) {
+      const match = Number(r.dataset.idx) === state.kbIndex;
+      r.classList.toggle("kb-focus", match);
+      if (match) r.scrollIntoView({ block: "nearest" });
+    }
+  }
+
+  // Landing view
+  function renderLanding() {
+    destroyEmbedGraph();
+    state.selected = null;
+    el.workspace.classList.remove("mobile-detail");
+    updateNavUi();
+    syncSelectedRowClass();
+
+    const quickHtml = ICONIC_ITEMS.map((name) => {
+      const it = byName.get(name);
+      if (!it) return "";
+      return `
+        <button type="button" class="quick-item" data-open="${esc(it.name)}">
+          <span class="sprite-box">${spriteHtml(it)}</span>
+          <span class="row-main">
+            <div class="row-title ${rarityClass(it.r)}">${esc(it.name)}</div>
+            <div class="row-sub">${primaryStatChip(it)}</div>
+          </span>
+        </button>
+      `;
+    }).join("");
+
+    const bossHtml = KEY_BOSSES.map((name) => {
+      const b = bossByName.get(name);
+      if (!b) return "";
+      return `
+        <button type="button" class="quick-item" data-boss="${esc(b.name)}">
+          <span class="sprite-box">${spriteHtml(b)}</span>
+          <span class="row-main">
+            <div class="row-title">${esc(b.name)}</div>
+            <div class="row-sub"><span class="boss-pill">${esc(b.tier)}</span></div>
+          </span>
+        </button>
+      `;
+    }).join("");
+
+    el.detailBody.innerHTML = `
+      <div class="landing-card">
+        <div class="landing-title">TerrariaDex Quick Wiki</div>
+        <p class="landing-sub">Pure Terraria reference — recipes, interactive crafting graphs, progression grid, exact boosts, and boss spawn guides for ${ITEMS.length.toLocaleString()} items and ${BOSSES.length} bosses.</p>
+        <div class="landing-cta-row">
+          <button type="button" class="t-btn active" id="landingSpotBtn">⌕ Open Spotlight (Ctrl+K)</button>
+          <button type="button" class="t-btn" id="landingGridBtn">Progression Grid (Stage × Class)</button>
+          <button type="button" class="t-btn" id="landingGraphBtn">Crafting Graph (Zenith)</button>
+        </div>
+        <div class="section-head"><span class="section-title">Popular Jump Points</span></div>
+        <div class="quick-grid" style="margin-bottom:18px;">${quickHtml}</div>
+        <div class="section-head">
+          <span class="section-title">Key Bosses (How to Spawn &amp; Drops)</span>
+          <button type="button" class="text-btn" id="viewAllBossesBtn">View all ${BOSSES.length} bosses →</button>
+        </div>
+        <div class="quick-grid">${bossHtml}</div>
+      </div>
+    `;
+  }
+
+  // Boss detail view
+  function renderBossDetail(boss) {
+    destroyEmbedGraph();
+    const statChips = [];
+    if (boss.hp) statChips.push(`<div class="hero-stat"><span class="hero-stat-lbl">HP (Classic/Exp/Mst)</span><span class="hero-stat-val hp">${esc(boss.hp)}</span></div>`);
+    if (boss.dmg) statChips.push(`<div class="hero-stat"><span class="hero-stat-lbl">Damage</span><span class="hero-stat-val dmg">${esc(boss.dmg)}</span></div>`);
+    if (boss.def) statChips.push(`<div class="hero-stat"><span class="hero-stat-lbl">Defense</span><span class="hero-stat-val def">${esc(boss.def)}</span></div>`);
+
+    const heroHtml = `
+      <div class="hero">
+        <div class="hero-sprite boss-sprite">${spriteHtml(boss, boss.name, true)}</div>
+        <div class="hero-info">
+          <div class="hero-title-row">
+            <h1 class="hero-name">${esc(boss.name)}</h1>
+            <span class="tag-badge boss">${esc(boss.tier)} Boss</span>
+            ${boss.hm ? '<span class="tag-badge hm">Hardmode</span>' : '<span class="tag-badge">Pre-HM</span>'}
+          </div>
+          ${statChips.length ? `<div class="hero-stats">${statChips.join("")}</div>` : ""}
+        </div>
+      </div>
+    `;
+
+    const summonRows = (boss.summonItems || [])
+      .map((sName) => {
+        const it = resolveItemByName(sName);
+        const hint = getQuickHint(sName);
+        return `
+          <button type="button" class="ing-row" data-open="${esc(it ? it.name : sName)}">
+            <span class="ing-left">
+              <span class="sprite-box">${spriteHtml(it, sName)}</span>
+              <span class="ing-name ${it ? rarityClass(it.r) : ""}">${esc(sName)}</span>
+            </span>
+            ${hint ? `<span class="ing-hint">${esc(hint)}</span>` : ""}
+          </button>
+        `;
+      })
+      .join("");
+
+    const spawnHtml = `
+      <div class="section">
+        <div class="section-head"><span class="section-title">How to Spawn / Summon / Find</span></div>
+        <div class="card">
+          <div class="cond-grid">
+            <div class="cond-box"><div class="cond-lbl">Biome / Location</div><div class="cond-val">${esc(boss.biome)}</div></div>
+            <div class="cond-box"><div class="cond-lbl">Time</div><div class="cond-val">${esc(boss.time)}</div></div>
+            <div class="cond-box"><div class="cond-lbl">Prerequisite</div><div class="cond-val">${esc(boss.prereq)}</div></div>
+          </div>
+          ${summonRows ? `<div style="margin-bottom:10px;"><div class="cond-lbl" style="margin-bottom:6px;">Summon / Key Items</div><div class="ing-list">${summonRows}</div></div>` : ""}
+          <ul class="spawn-list">${boss.methods.map((m) => `<li>${highlightNumbersHtml(m)}</li>`).join("")}</ul>
+        </div>
+      </div>
+    `;
+
+    const bagItem = boss.bag ? byName.get(boss.bag) : null;
+    const bagHtml = bagItem
+      ? `<div style="margin-bottom:10px;"><button type="button" class="ing-row" data-open="${esc(bagItem.name)}"><span class="ing-left"><span class="sprite-box">${spriteHtml(bagItem)}</span><span class="ing-name ${rarityClass(bagItem.r)}">${esc(bagItem.name)}</span></span><span class="ing-hint">Expert / Master Mode Boss Bag</span></button></div>`
+      : "";
+
+    const drops = bossDropsMap.get(boss.name) || [];
+    const dropsHtml = `
+      <div class="section">
+        <div class="section-head"><span class="section-title">Drops &amp; Treasure Bag (${drops.length})</span></div>
+        <div class="card">
+          ${bagHtml}
+          ${
+            drops.length
+              ? `<table class="data-table"><thead><tr><th>Item</th><th>Stat</th><th>Rate</th><th>Qty</th></tr></thead><tbody>
+                  ${drops
+                    .map(
+                      (d) => `<tr>
+                      <td><button type="button" class="tree-link ${rarityClass(d.item.r)}" data-open="${esc(d.item.name)}"><span class="sprite-box">${spriteHtml(d.item)}</span><span>${esc(d.item.name)}</span></button>${d.note ? `<span class="note-inline">${esc(d.note)}</span>` : ""}</td>
+                      <td>${primaryStatChip(d.item) || "—"}</td>
+                      <td class="rate-cell">${esc(d.rate)}</td>
+                      <td>${esc(d.qty)}</td>
+                    </tr>`
+                    )
+                    .join("")}
+                </tbody></table>`
+              : '<div class="empty-note">No direct item drops listed.</div>'
+          }
+        </div>
+      </div>
+    `;
+
+    el.detailBody.innerHTML = heroHtml + spawnHtml + dropsHtml;
+    el.detailBody.scrollTop = 0;
+  }
+
+  // Item detail view helpers
+  function describeItemRole(item) {
+    const tier = item.hm ? "Hardmode" : "Pre-HM";
+    const st = item.st || {};
+    const name = item.name;
+    const srcText = (item.src || []).join(" ").toLowerCase();
+
+    if (item.cat === "weapons") return `${tier} ${st.cls || ""} weapon`.replace(/\s+/g, " ").trim();
+    if (item.cat === "armor") return `${tier} ${st.slot ? st.slot + " " : ""}armor${item.set ? ` (${item.set})` : ""}`;
+    if (item.cat === "accessories") {
+      if (/\bwings\b/i.test(name)) return `${tier} Wings accessory`;
+      if (/\bshield\b/i.test(name)) return `${tier} Shield accessory`;
+      if (/\bboots\b/i.test(name)) return `${tier} Boots accessory`;
+      return `${tier} accessory`;
+    }
+    if (item.cat === "tools") {
+      const roles = [];
+      if (st.pick) roles.push("pickaxe");
+      if (st.axe) roles.push("axe");
+      if (st.hammer) roles.push("hammer");
+      if (st.fish || /\bfishing\s+(?:pole|rod)\b|caster/i.test(name)) roles.push("fishing rod");
+      if (roles.length) return `${tier} ${roles.join(" / ")}`;
+      if (/rod of (?:discord|harmony)/i.test(name)) return `${tier} teleportation tool`;
+      if (/hook|slinger|hand|grasp/i.test(name)) return `${tier} grappling hook`;
+      return `${tier} utility tool`;
+    }
+    if (item.cat === "stations") {
+      const count = (stationRecipes.get(name) || []).length;
+      return count ? `${tier} crafting station (${count.toLocaleString()} recipe${count === 1 ? "" : "s"})` : `${tier} crafting station`;
+    }
+    if (item.cat === "summons") {
+      if (summonToBosses.has(name)) return `${tier} boss / event summon`;
+      if (/cart/i.test(name)) return `${tier} minecart`;
+      return `${tier} pet / mount / event summon`;
+    }
+    if (item.cat === "potions") {
+      if (st.hp && st.mp) return `${tier} restoration potion`;
+      if (st.hp) return `${tier} healing potion`;
+      if (st.mp) return `${tier} mana potion`;
+      return `${tier} buff potion / food`;
+    }
+    if (item.cat === "ammo") return st.bait ? `${tier} bait (${st.bait}% power)` : `${tier} ammunition`;
+    if (item.cat === "vanity") {
+      if (name.includes("Music Box")) return "Music Box accessory / furniture";
+      if (/\bdye\b/i.test(name)) return "Armor / accessory dye";
+      return `${tier} vanity item`;
+    }
+    if (item.cat === "materials") {
+      if (srcText.includes("bug net")) return `${tier} critter / crafting material`;
+      if (/\bbar$/i.test(name)) return `${tier} metal bar (crafting material)`;
+      if (/\bore$/i.test(name)) return `${tier} ore (crafting material)`;
+      return `${tier} crafting material`;
+    }
+    if (item.cat === "blocks") {
+      if (/chest|safe|piggy|vault|void bag/i.test(name)) return "Storage item";
+      if (/grave|tombstone|headstone|obelisk/i.test(name)) return "Tombstone marker";
+      if (/\bwall$/i.test(name)) return "Background wall";
+      if (/\bplatform$/i.test(name)) return "Platform";
+      return `${tier} placeable block / furniture`;
+    }
+    if (srcText.includes("angler's active daily quest")) return "Angler quest fish";
+    if (/\bkey$/i.test(name) && srcText.includes("biome chest")) return "Hardmode Dungeon biome key";
+    if (/crate|treasure bag/i.test(name)) return `${tier} grab bag / crate`;
+    return `${tier} miscellaneous item`;
+  }
+
+  function summarizeItemStatsForLead(item) {
+    const st = item.st || {};
+    const parts = [];
+    if (st.dmg !== undefined) parts.push(`${st.dmg} dmg`);
+    if (st.crit !== undefined && st.crit > 4) parts.push(`${st.crit}% crit`);
+    if (st.spd !== undefined && item.cat === "weapons") parts.push(useTimeLabel(st.spd).toLowerCase());
+    if (st.auto && item.cat === "weapons") parts.push("autoswing");
+    if (st.def !== undefined) parts.push(`${st.def} DEF`);
+    if (st.pick) parts.push(`${st.pick} pickaxe power`);
+    if (st.axe) parts.push(`${st.axe} axe power`);
+    if (st.hammer) parts.push(`${st.hammer} hammer power`);
+    if (st.fish) parts.push(`${st.fish} fishing power`);
+    if (st.hp) parts.push(`+${st.hp} HP`);
+    if (st.mp) parts.push(`+${st.mp} MP`);
+    if (!parts.length && item.fx && item.fx.length) parts.push(item.fx[0]);
+    return parts.slice(0, 3).join(", ");
+  }
+
+  function renderItemOverview(item) {
+    const role = describeItemRole(item);
+    const statSummary = summarizeItemStatsForLead(item);
+    const std = standardRecipes(item);
+    const shim = shimmerRecipes(item);
+    const benchNames = [];
+    for (const r of std) if (!benchNames.includes(r.st)) benchNames.push(r.st);
+
+    const roleWithStat = statSummary ? `${role} (${statSummary})` : role;
+    const howClauses = [];
+    if (benchNames.length) {
+      const benchStr = benchNames.join(" or ");
+      howClauses.push(benchStr === "By Hand" ? "Crafted By Hand (no bench needed)" : `Crafted at ${benchStr}`);
+    }
+    if (item.buy) {
+      const npcStr = item.buy.npcs?.length ? item.buy.npcs.join(" / ") : "NPC vendor";
+      howClauses.push(`${benchNames.length ? "or bought" : "bought"} from ${npcStr}${item.buy.cost ? ` for ${item.buy.cost}` : ""}`);
+    }
+    if (item.drops?.length) {
+      const topDrops = item.drops.slice(0, 2).map((d) => `${d.src}${d.rate ? ` (${d.rate})` : ""}`).join(" / ");
+      const more = item.drops.length > 2 ? ` +${item.drops.length - 2} more` : "";
+      howClauses.push(`${howClauses.length ? "or dropped" : "dropped"} by ${topDrops}${more}`);
+    }
+    if (item.loot?.length) {
+      const topLoot = item.loot.slice(0, 2).map((l) => l.src).join(" / ");
+      const more = item.loot.length > 2 ? ` +${item.loot.length - 2} more` : "";
+      howClauses.push(`${howClauses.length ? "or found" : "found"} in ${topLoot}${more}`);
+    }
+    if (shim.length) {
+      const shimIn = shim.map((r) => r.ings.map(([n]) => n).join(" + ")).join(" / ");
+      howClauses.push(`${howClauses.length ? "or Shimmered" : "transmuted via Shimmer"} from ${shimIn}`);
+    }
+    if (!howClauses.length && item.src?.length) howClauses.push(item.src[0].replace(/\.$/, ""));
+
+    let leadText = `${roleWithStat}.`;
+    if (howClauses.length) {
+      const joined = howClauses.join(", ");
+      leadText = benchNames.length
+        ? `${roleWithStat}. ${joined.charAt(0).toUpperCase() + joined.slice(1)}.`
+        : `${roleWithStat}. Not craftable at a bench — ${joined.charAt(0).toLowerCase() + joined.slice(1)}.`;
+    }
+
+    let benchValHtml = "";
+    if (benchNames.length) {
+      const chips = [];
+      for (const stName of benchNames) {
+        if (stName === "By Hand") {
+          chips.push('<span class="ov-inline-chip">By Hand (no bench needed)</span>');
+          continue;
+        }
+        const resolved = resolveStationItems(stName);
+        if (resolved.length) {
+          for (const b of resolved) {
+            chips.push(`<button type="button" class="ov-inline-chip bench" data-open="${esc(b.name)}"><span class="sprite-box" style="width:20px;height:20px;">${spriteHtml(b)}</span><span>${esc(b.name)}</span></button>`);
+          }
+        } else {
+          chips.push(`<span class="ov-inline-chip bench">${esc(stName)}</span>`);
+        }
+      }
+      if (shim.length) chips.push('<span class="ov-inline-chip sh">✦ Shimmer</span>');
+      benchValHtml = chips.join("");
+    } else if (shim.length) {
+      const shimChips = shim
+        .flatMap((r) =>
+          r.ings.map(([n]) => {
+            const it = resolveItemByName(n);
+            return it
+              ? `<button type="button" class="ov-inline-chip sh" data-open="${esc(it.name)}">${esc(it.name)}</button>`
+              : `<span class="ov-inline-chip sh">${esc(n)}</span>`;
+          })
+        )
+        .join("");
+      benchValHtml = `<span class="ov-not-craft">Not craftable at a bench</span> <span class="ov-inline-chip sh">✦ Shimmer from</span> ${shimChips}`;
+    } else {
+      benchValHtml = '<span class="ov-not-craft">Not craftable</span>';
+    }
+
+    const getParts = [];
+    if (item.buy) {
+      const npcs = item.buy.npcs?.length ? item.buy.npcs.join(" / ") : "NPC Vendor";
+      getParts.push(`<span>Buy: <strong>${esc(npcs)}</strong>${item.buy.cost ? ` (${formatCoinsHtml(item.buy.cost)})` : ""}</span>`);
+    }
+    if (item.drops?.length) {
+      const dropHtml = item.drops.slice(0, 3).map((d) => {
+        const bMatch = bossByAlias.get(d.src.toLowerCase());
+        if (bMatch) {
+          return `<button type="button" class="ov-inline-chip" data-boss="${esc(bMatch.name)}"><span>${esc(d.src)}</span><span class="boss-pill">BOSS</span>${d.rate ? `<span class="rate-cell">${esc(d.rate)}</span>` : ""}</button>`;
+        }
+        return `<button type="button" class="ov-inline-chip" data-search="${esc(d.src)}"><span>${esc(d.src)}</span>${d.rate ? `<span class="rate-cell">${esc(d.rate)}</span>` : ""}</button>`;
+      }).join("");
+      const extra = item.drops.length > 3 ? `<span>+${item.drops.length - 3} more drops</span>` : "";
+      getParts.push(`${dropHtml}${extra}`);
+    }
+    if (item.loot?.length) {
+      const lootHtml = item.loot.slice(0, 2).map((l) => {
+        const targetIt = byName.get(l.src);
+        return targetIt
+          ? `<button type="button" class="ov-inline-chip" data-open="${esc(targetIt.name)}"><span>${esc(l.src)}</span>${l.rate ? `<span class="rate-cell">${esc(l.rate)}</span>` : ""}</button>`
+          : `<span class="ov-inline-chip">${esc(l.src)}${l.rate ? ` (${esc(l.rate)})` : ""}</span>`;
+      }).join("");
+      const extra = item.loot.length > 2 ? `<span>+${item.loot.length - 2} more containers</span>` : "";
+      getParts.push(`${lootHtml}${extra}`);
+    }
+    if (shim.length && benchNames.length) {
+      const shimIn = shim.flatMap((r) => r.ings.map(([n]) => esc(n))).join(", ");
+      getParts.push(`<span class="ov-inline-chip sh">✦ Shimmer from ${shimIn}</span>`);
+    }
+    if (item.src?.length) getParts.push(`<span>${highlightNumbersHtml(item.src.join(" · "))}</span>`);
+    if (!getParts.length && benchNames.length) getParts.push("<span>Craft only (see recipe below)</span>");
+
+    const useParts = [];
+    const benchList = stationRecipes.get(item.name) || [];
+    if (benchList.length) {
+      useParts.push(`<span>Crafts <strong>${benchList.length.toLocaleString()}</strong> recipe${benchList.length === 1 ? "" : "s"} (see below)</span>`);
+    }
+    for (const b of summonToBosses.get(item.name) || []) {
+      useParts.push(`<button type="button" class="ov-inline-chip" data-boss="${esc(b.name)}"><span>Summons ${esc(b.name)}</span><span class="boss-pill">BOSS</span></button>`);
+    }
+    if (item.set && ARMOR_SETS[item.set]) {
+      const sDef = ARMOR_SETS[item.set].def;
+      useParts.push(`<span>Part of <strong>${esc(item.set)}</strong>${sDef ? ` (${esc(sDef)} total DEF)` : ""}</span>`);
+    }
+    const uses = usedIn.get(item.name) || [];
+    if (uses.length) {
+      const topUses = uses.slice(0, 3).map((u) => `<button type="button" class="ov-inline-chip" data-open="${esc(u.item.name)}">${esc(u.item.name)}</button>`).join("");
+      const more = uses.length > 3 ? `<span>+${uses.length - 3} more</span>` : "";
+      useParts.push(`<span>Used in <strong>${uses.length}</strong> recipe${uses.length === 1 ? "" : "s"}:</span>${topUses}${more}`);
+    }
+
+    return `
+      <div class="section">
+        <div class="section-head"><span class="section-title">Overview</span></div>
+        <div class="card overview-card">
+          <p class="overview-lead">${highlightNumbersHtml(leadText)}</p>
+          <div class="overview-grid">
+            <div class="ov-row"><div class="ov-lbl">What It Is</div><div class="ov-val">${esc(roleWithStat)}</div></div>
+            <div class="ov-row"><div class="ov-lbl">Crafting Bench</div><div class="ov-val">${benchValHtml}</div></div>
+            <div class="ov-row"><div class="ov-lbl">How to Get</div><div class="ov-val">${getParts.join("")}</div></div>
+            ${useParts.length ? `<div class="ov-row"><div class="ov-lbl">Primary Use</div><div class="ov-val">${useParts.join("")}</div></div>` : ""}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderHeroStats(item) {
+    const st = item.st;
+    const chips = [];
+    const add = (lbl, val, cls = "") => {
+      chips.push(`<div class="hero-stat"><span class="hero-stat-lbl">${esc(lbl)}</span><span class="hero-stat-val ${cls}">${esc(val)}</span></div>`);
+    };
+    if (st) {
+      if (st.dmg !== undefined) add(st.cls ? `${st.cls} Damage` : "Damage", st.dmg, "dmg");
+      if (st.crit !== undefined) add("Crit", `${st.crit}%`);
+      if (st.spd !== undefined) add("Speed", `${st.spd} (${useTimeLabel(st.spd)})`);
+      if (st.kb !== undefined) add("Knockback", `${st.kb} (${kbLabel(st.kb)})`);
+      if (st.auto) add("Autoswing", "Yes");
+      if (st.mana !== undefined) add("Mana", st.mana, "mp");
+      if (st.vel !== undefined) add("Velocity", st.vel);
+      if (st.def !== undefined) add("Defense", st.def, "def");
+      if (st.slot) add("Slot", st.slot);
+      if (st.pick) add("Pickaxe", st.pick, "tool");
+      if (st.axe) add("Axe", st.axe, "tool");
+      if (st.hammer) add("Hammer", st.hammer, "tool");
+      if (st.fish) add("Fishing", st.fish, "tool");
+      if (st.tspd !== undefined) add("Tool Speed", st.tspd, "tool");
+      if (st.rng !== undefined) add("Range", `${st.rng > 0 ? "+" : ""}${st.rng} tiles`);
+      if (st.hp !== undefined) add("Heals HP", `+${st.hp}`, "hp");
+      if (st.mp !== undefined) add("Restores Mana", `+${st.mp}`, "mp");
+      if (st.bait) add("Bait Power", st.bait, "tool");
+      if (st.debuffs?.length) add("Inflicts", st.debuffs.join(", "));
+      if (st.buffs?.length) add("Buff", st.buffs.join(", "));
+    }
+    if (item.cat === "armor" && item.set && ARMOR_SETS[item.set]?.def) {
+      add("Set Defense", ARMOR_SETS[item.set].def, "def");
+    }
+    return chips.length ? `<div class="hero-stats">${chips.join("")}</div>` : "";
+  }
+
+  function renderEffectsAndSet(item) {
+    const hasFx = item.fx && item.fx.length > 0;
+    const setObj = item.set ? ARMOR_SETS[item.set] : null;
+    const hasSet = !!(setObj && (setObj.bonus?.length || setObj.pieces?.length > 1));
+    if (!hasFx && !hasSet) return "";
+
+    const fxHtml = hasFx
+      ? `<div class="fx-list">${item.fx.map((line) => `<div class="fx-row">${highlightNumbersHtml(line)}</div>`).join("")}</div>`
+      : "";
+
+    let setHtml = "";
+    if (hasSet) {
+      const bonuses = setObj.bonus?.length
+        ? `<div class="fx-list">${setObj.bonus.map((b) => `<div class="fx-row">${highlightNumbersHtml(b)}</div>`).join("")}</div>`
+        : "";
+      const pieces = setObj.pieces?.length
+        ? `<div class="piece-chips">${setObj.pieces
+            .map((pName) => {
+              const pItem = byName.get(pName);
+              const slot = pItem?.st?.slot ? `${pItem.st.slot}: ` : "";
+              return `<button type="button" class="piece-chip ${pName === item.name ? "current" : ""}" data-open="${esc(pName)}"><span class="sprite-box" style="width:24px;height:24px;">${spriteHtml(pItem, pName)}</span><span>${esc(slot)}${esc(pName)}</span></button>`;
+            })
+            .join("")}</div>`
+        : "";
+      setHtml = `
+        <div class="set-block" style="${hasFx ? "" : "margin-top:0;padding-top:0;border-top:none;"}">
+          <div class="set-head">
+            <span class="set-title">Set Bonus — ${esc(item.set)}</span>
+            ${setObj.def ? `<span class="stat-chip def">Total ${esc(setObj.def)} DEF</span>` : ""}
+          </div>
+          ${bonuses}${pieces}
+        </div>
+      `;
+    }
+
+    return `<div class="section"><div class="section-head"><span class="section-title">Effects &amp; Boosts</span></div><div class="card">${fxHtml}${setHtml}</div></div>`;
+  }
+
+  function renderRecipesBlock(item) {
+    const std = standardRecipes(item);
+    const shim = shimmerRecipes(item);
+    if (!std.length && !shim.length) return "";
+
+    let html = "";
+    if (std.length) {
+      const tree = buildCraftingTree(item.name, std[0].amt || 1, 0, new Set());
+      const hasNested = tree.children.some((c) => c.children && c.children.length > 0);
+      const tabsHtml = `
+        <div class="subtabs" role="tablist">
+          <button type="button" class="subtab ${state.recipeTab === "direct" ? "active" : ""}" data-rtab="direct">Direct Recipe</button>
+          <button type="button" class="subtab ${state.recipeTab === "tree" ? "active" : ""}" data-rtab="tree">Crafting Graph</button>
+          ${hasNested ? `<button type="button" class="subtab ${state.recipeTab === "base" ? "active" : ""}" data-rtab="base">Base Materials</button>` : ""}
+        </div>
+      `;
+
+      let bodyHtml = "";
+      if (state.recipeTab === "direct") {
+        bodyHtml = std
+          .map(
+            (r) => `
+            <div class="card">
+              <div class="card-head">
+                <div class="card-title"><span>Craft</span>${r.amt > 1 ? `<span class="qty-badge">Crafts ×${r.amt}</span>` : ""}</div>
+                ${renderStationPillHtml(r.st)}
+              </div>
+              <div class="ing-list">${r.ings.map(([n, q]) => renderIngredientRow(n, q)).join("")}</div>
+            </div>
+          `
+          )
+          .join("");
+      } else if (state.recipeTab === "tree") {
+        bodyHtml = `
+          <div class="card" style="padding:10px;">
+            <div class="card-head" style="margin-bottom:8px;">
+              <div class="card-title">Interactive Crafting Graph <span style="font-size:11px;font-weight:500;color:var(--muted);">(click + to expand · click node to jump)</span></div>
+              <button type="button" class="t-btn nav-btn" id="expandGraphFullBtn">⤢ Fullscreen</button>
+            </div>
+            <div id="embedGraphWrap" class="graph-embed-wrap">
+              <div id="embedGraphStage" class="graph-stage"></div>
+            </div>
+          </div>
+        `;
+      } else if (state.recipeTab === "base") {
+        const baseMap = new Map();
+        collectBaseMaterials(tree, baseMap);
+        const entries = Array.from(baseMap.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+        bodyHtml = `
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">Total Raw Materials (${entries.length})</div>
+              ${std[0].amt > 1 ? `<span class="qty-badge">Per ×${std[0].amt}</span>` : ""}
+            </div>
+            <div class="ing-list">${entries.map(([n, q]) => renderIngredientRow(n, q)).join("")}</div>
+          </div>
+        `;
+      }
+
+      html += `<div class="section-head"><span class="section-title">Recipe</span>${tabsHtml}</div>${bodyHtml}`;
+    }
+
+    if (shim.length && state.recipeTab !== "tree") {
+      html += shim
+        .map(
+          (r) => `
+          <div class="card shimmer-card">
+            <div class="card-head">
+              <div class="card-title"><span>Shimmer Transmutation</span>${r.amt > 1 ? `<span class="qty-badge">Yields ×${r.amt}</span>` : ""}</div>
+              <span class="station-pill shimmer">✦ Shimmer</span>
+            </div>
+            <div class="ing-list">${r.ings.map(([n, q]) => renderIngredientRow(n, q)).join("")}</div>
+          </div>
+        `
+        )
+        .join("");
+    }
+    return html;
+  }
+
+  function renderHowToGet(item) {
+    const blocks = [];
+    for (const b of summonToBosses.get(item.name) || []) {
+      blocks.push(`
+        <button type="button" class="summon-callout" data-boss="${esc(b.name)}">
+          <span class="summon-callout-left">
+            <span class="sprite-box">${spriteHtml(b)}</span>
+            <span class="row-main">
+              <div class="row-title" style="display:flex;align-items:center;gap:6px;"><span>Summons ${esc(b.name)}</span><span class="boss-pill">BOSS</span></div>
+              <div class="row-sub-text">${esc(b.shortSpawn)}</div>
+            </span>
+          </span>
+          <span class="t-btn nav-btn">Spawn Guide →</span>
+        </button>
+      `);
+    }
+
+    const recHtml = renderRecipesBlock(item);
+    if (recHtml) blocks.push(recHtml);
+
+    if (item.buy) {
+      const npcs = item.buy.npcs?.length ? item.buy.npcs : ["NPC Vendor"];
+      blocks.push(`
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">Buy from NPC</div>
+            ${item.buy.cost ? `<span class="coin-str">${formatCoinsHtml(item.buy.cost)}</span>` : ""}
+          </div>
+          <div class="npc-chips">${npcs.map((n) => `<span class="npc-chip">${esc(n)}</span>`).join("")}</div>
+        </div>
+      `);
+    }
+
+    if (item.drops?.length) {
+      blocks.push(`
+        <div class="card">
+          <div class="card-head"><div class="card-title">Enemy / Boss Drops (${item.drops.length})</div></div>
+          <table class="data-table">
+            <thead><tr><th>Enemy / Boss</th><th>Biome</th><th>Rate</th><th>Qty</th></tr></thead>
+            <tbody>
+              ${item.drops
+                .map((d) => {
+                  const bMatch = bossByAlias.get(d.src.toLowerCase());
+                  const nameCell = bMatch
+                    ? `<button type="button" class="src-name-btn" data-boss="${esc(bMatch.name)}">${esc(d.src)}</button> <span class="boss-pill">BOSS</span>`
+                    : `<button type="button" class="src-name-btn" data-search="${esc(d.src)}">${esc(d.src)}</button>`;
+                  const subLines = [];
+                  if (bMatch) subLines.push(bMatch.shortSpawn);
+                  if (d.note) subLines.push(d.note);
+                  return `<tr><td>${nameCell}${subLines.length ? `<span class="note-inline">${esc(subLines.join(" · "))}</span>` : ""}</td><td>${esc(d.env || "—")}</td><td class="rate-cell">${esc(d.rate || "—")}</td><td>${esc(d.qty || "1")}</td></tr>`;
+                })
+                .join("")}
+            </tbody>
+          </table>
+        </div>
+      `);
+    }
+
+    if (item.loot?.length) {
+      blocks.push(`
+        <div class="card">
+          <div class="card-head"><div class="card-title">Chests, Crates &amp; Bags (${item.loot.length})</div></div>
+          <table class="data-table">
+            <thead><tr><th>Container</th><th>Chance</th><th>Qty</th></tr></thead>
+            <tbody>
+              ${item.loot
+                .map((l) => {
+                  const tIt = byName.get(l.src);
+                  return `<tr><td>${tIt ? `<button type="button" class="src-name-btn" data-open="${esc(tIt.name)}">${esc(l.src)}</button>` : `<button type="button" class="src-name-btn" data-search="${esc(l.src)}">${esc(l.src)}</button>`}${l.note ? `<span class="note-inline">${esc(l.note)}</span>` : ""}</td><td class="rate-cell">${esc(l.rate || "—")}</td><td>${esc(l.qty || "1")}</td></tr>`;
+                })
+                .join("")}
+            </tbody>
+          </table>
+        </div>
+      `);
+    }
+
+    if (item.src?.length) {
+      blocks.push(`<div class="card"><div class="card-head"><div class="card-title">Acquisition</div></div><div class="ing-list">${item.src.map((s) => `<div class="ing-row" style="cursor:default">${esc(s)}</div>`).join("")}</div></div>`);
+    }
+
+    return `<div class="section"><div class="section-head"><span class="section-title">How to Get</span></div>${blocks.join("")}</div>`;
+  }
+
+  function renderUsedCardsHtml(uses, itemName, filterText) {
+    const f = filterText.trim().toLowerCase();
+    const shown = f ? uses.filter((u) => u.item.name.toLowerCase().includes(f) || u.st.toLowerCase().includes(f)) : uses;
+    return shown.length
+      ? shown
+          .map(
+            (u) => `<button type="button" class="used-card" data-open="${esc(u.item.name)}"><span class="sprite-box">${spriteHtml(u.item)}</span><span class="row-main"><div class="row-title ${rarityClass(u.item.r)}">${esc(u.item.name)}</div><div class="used-meta">${u.sh ? "✦ " : ""}${esc(u.st)} · ×${u.qty}${u.via !== itemName ? ` (${esc(u.via)})` : ""}</div></span>${primaryStatChip(u.item)}</button>`
+          )
+          .join("")
+      : '<div class="empty-note">No matching craft outputs.</div>';
+  }
+
+  function renderUsedToCraft(item) {
+    const uses = usedIn.get(item.name) || [];
+    if (!uses.length) return "";
+    return `
+      <div class="section">
+        <div class="section-head">
+          <span class="section-title">Used to Craft (${uses.length})</span>
+          <div class="used-controls">
+            ${!standardRecipes(item).length ? `<button type="button" class="t-btn nav-btn" data-goto-graph="${esc(item.name)}">View Crafting Graph →</button>` : ""}
+            ${uses.length > 8 ? `<input type="search" id="usedFilterInput" class="used-filter" value="${esc(state.usedFilter)}" placeholder="Filter results...">` : ""}
+          </div>
+        </div>
+        <div class="used-grid" id="usedGrid">${renderUsedCardsHtml(uses, item.name, state.usedFilter)}</div>
+      </div>
+    `;
+  }
+
+  function renderStationCardsHtml(list, filterText, showAll) {
+    const f = filterText.trim().toLowerCase();
+    const filtered = f
+      ? list.filter((e) => e.item.name.toLowerCase().includes(f) || e.ings.some(([n]) => n.toLowerCase().includes(f)))
+      : list;
+    const limit = showAll ? filtered.length : 48;
+    const shown = filtered.slice(0, limit);
+    return {
+      totalFiltered: filtered.length,
+      limit,
+      html: shown.length
+        ? shown
+            .map(
+              (e) => `<button type="button" class="used-card" data-open="${esc(e.item.name)}"><span class="sprite-box">${spriteHtml(e.item)}</span><span class="row-main"><div class="row-title ${rarityClass(e.item.r)}">${esc(e.item.name)}</div><div class="used-meta">${e.ings.map(([n, q]) => `${q}× ${n}`).join(", ")}</div></span>${primaryStatChip(e.item)}</button>`
+            )
+            .join("")
+        : '<div class="empty-note">No matching recipes at this bench.</div>',
+    };
+  }
+
+  function renderCraftedAtStation(item) {
+    const list = stationRecipes.get(item.name) || [];
+    if (!list.length) return "";
+    const { totalFiltered, limit, html } = renderStationCardsHtml(list, state.stationFilter, state.stationShowAll);
+    return `
+      <div class="section">
+        <div class="section-head">
+          <span class="section-title">Crafted at This Bench (${list.length.toLocaleString()})</span>
+          ${list.length > 8 ? `<div class="used-controls"><input type="search" id="stationFilterInput" class="used-filter" value="${esc(state.stationFilter)}" placeholder="Filter bench recipes..."></div>` : ""}
+        </div>
+        <div class="used-grid" id="stationGrid">${html}</div>
+        ${totalFiltered > limit ? `<div style="margin-top:8px;"><button type="button" class="t-btn nav-btn" id="stationShowAllBtn">Show all ${totalFiltered.toLocaleString()} recipes</button></div>` : ""}
+      </div>
+    `;
+  }
+
+  function renderDetail() {
+    destroyEmbedGraph();
+    if (!state.selected || state.selected.kind !== "item") {
+      renderLanding();
+      return;
+    }
+    const item = state.selected.data;
+    const catLabel = (CATEGORIES.find((c) => c[0] === item.cat) || [, item.cat])[1];
+
+    const heroHtml = `
+      <div class="hero">
+        <div class="hero-sprite">${spriteHtml(item, item.name, true)}</div>
+        <div class="hero-info">
+          <div class="hero-title-row">
+            <h1 class="hero-name ${rarityClass(item.r)}">${esc(item.name)}</h1>
+            <span class="tag-badge">${esc(catLabel)}</span>
+            ${item.hm ? '<span class="tag-badge hm">Hardmode</span>' : '<span class="tag-badge">Pre-HM</span>'}
+          </div>
+          ${renderHeroStats(item)}
+        </div>
+      </div>
+    `;
+
+    el.detailBody.innerHTML =
+      heroHtml +
+      renderItemOverview(item) +
+      renderEffectsAndSet(item) +
+      renderHowToGet(item) +
+      renderUsedToCraft(item) +
+      renderCraftedAtStation(item);
+    el.detailBody.scrollTop = 0;
+
+    // Mount embedded Crafting Graph when the Crafting Graph sub-tab is active
+    const embedStage = document.getElementById("embedGraphStage");
+    const embedWrap = document.getElementById("embedGraphWrap");
+    if (embedStage && embedWrap) {
+      activeEmbedGraph = TD.createGraphController({
+        stageEl: embedStage,
+        wrapEl: embedWrap,
+        embedded: true,
+        onRecenterItem: (targetName) => selectItem(targetName, { keepRecipeTab: true }),
+      });
+      activeEmbedGraph.recenter(item.name, { force: true, skipAnim: true });
+    }
+
+    const usedInput = document.getElementById("usedFilterInput");
+    if (usedInput) {
+      usedInput.addEventListener("input", (e) => {
+        state.usedFilter = e.target.value;
+        const pos = e.target.selectionStart;
+        const container = document.getElementById("usedGrid");
+        container.innerHTML = renderUsedCardsHtml(usedIn.get(item.name) || [], item.name, state.usedFilter);
+        if (pos !== null) usedInput.setSelectionRange(pos, pos);
+      });
+    }
+
+    const stationInput = document.getElementById("stationFilterInput");
+    if (stationInput) {
+      stationInput.addEventListener("input", (e) => {
+        state.stationFilter = e.target.value;
+        const pos = e.target.selectionStart;
+        const container = document.getElementById("stationGrid");
+        container.innerHTML = renderStationCardsHtml(stationRecipes.get(item.name) || [], state.stationFilter, state.stationShowAll).html;
+        if (pos !== null) stationInput.setSelectionRange(pos, pos);
+      });
+    }
+
+    const stationAllBtn = document.getElementById("stationShowAllBtn");
+    if (stationAllBtn) {
+      stationAllBtn.addEventListener("click", () => {
+        state.stationShowAll = true;
+        renderDetail();
+      });
+    }
+  }
+
+  function initFilterPills() {
+    el.catFilters.innerHTML = CATEGORIES.map(
+      ([key, label]) => `<button type="button" class="cat-pill ${key === state.cat ? "active" : ""}" data-cat="${key}">${label}</button>`
+    ).join("");
+    el.srcFilters.innerHTML = SOURCES.map(
+      ([key, label]) => `<button type="button" class="seg-btn ${key === state.src ? "active" : ""}" data-src="${key}">${label}</button>`
+    ).join("");
+  }
+
+  function initWiki() {
+    let searchTimer = null;
+    el.searchInput.addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        state.query = el.searchInput.value;
+        if (state.view !== "wiki") TD.setView("wiki");
+        applyFilters();
+      }, 60);
+    });
+
+    el.clearSearchBtn.addEventListener("click", () => {
+      el.searchInput.value = "";
+      state.query = "";
+      applyFilters();
+      el.searchInput.focus();
+    });
+
+    el.catFilters.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-cat]");
+      if (!btn) return;
+      state.cat = btn.dataset.cat;
+      for (const b of el.catFilters.querySelectorAll(".cat-pill")) b.classList.toggle("active", b === btn);
+      applyFilters();
+    });
+
+    el.srcFilters.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-src]");
+      if (!btn) return;
+      state.src = btn.dataset.src;
+      for (const b of el.srcFilters.querySelectorAll(".seg-btn")) b.classList.toggle("active", b === btn);
+      applyFilters();
+    });
+
+    el.progFilters.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-prog]");
+      if (!btn) return;
+      state.prog = btn.dataset.prog;
+      for (const b of el.progFilters.querySelectorAll(".seg-btn")) b.classList.toggle("active", b === btn);
+      applyFilters();
+    });
+
+    el.sortSelect.addEventListener("change", () => {
+      state.sort = el.sortSelect.value;
+      applyFilters();
+    });
+
+    el.resetFiltersBtn.addEventListener("click", () => {
+      el.searchInput.value = "";
+      state.query = "";
+      state.cat = "all";
+      state.src = "any";
+      state.prog = "all";
+      state.sort = "relevance";
+      el.sortSelect.value = "relevance";
+      initFilterPills();
+      for (const b of el.progFilters.querySelectorAll(".seg-btn")) b.classList.toggle("active", b.dataset.prog === "all");
+      applyFilters();
+    });
+
+    el.itemList.addEventListener("scroll", () => {
+      if (el.itemList.scrollTop + el.itemList.clientHeight >= el.itemList.scrollHeight - 240) appendListChunk(45);
+    });
+
+    el.itemList.addEventListener("click", (e) => {
+      const row = e.target.closest(".item-row");
+      if (row) selectEntry(row.dataset.kind || "item", row.dataset.name);
+    });
+
+    el.detailBody.addEventListener("click", (e) => {
+      if (e.target.closest("#landingSpotBtn")) { TD.openSpotlight(); return; }
+      if (e.target.closest("#landingGridBtn")) { TD.setView("grid"); return; }
+      if (e.target.closest("#landingGraphBtn")) { TD.setView("graph", { itemName: "Zenith" }); return; }
+      if (e.target.closest("#expandGraphFullBtn") && state.selected?.kind === "item") {
+        TD.setView("graph", { itemName: state.selected.data.name });
+        return;
+      }
+      const gotoGraph = e.target.closest("[data-goto-graph]");
+      if (gotoGraph) { TD.setView("graph", { itemName: gotoGraph.dataset.gotoGraph }); return; }
+
+      if (e.target.closest("#viewAllBossesBtn")) {
+        state.cat = "bosses";
+        initFilterPills();
+        applyFilters();
+        return;
+      }
+      const rtab = e.target.closest("[data-rtab]");
+      if (rtab) {
+        state.recipeTab = rtab.dataset.rtab;
+        renderDetail();
+        return;
+      }
+      const grp = e.target.closest("[data-group]");
+      if (grp) { openGroupModal(grp.dataset.group); return; }
+      const bossBtn = e.target.closest("[data-boss]");
+      if (bossBtn) { selectBoss(bossBtn.dataset.boss); return; }
+      const openBtn = e.target.closest("[data-open]");
+      if (openBtn) { selectItem(openBtn.dataset.open); return; }
+      const searchBtn = e.target.closest("[data-search]");
+      if (searchBtn) {
+        el.searchInput.value = searchBtn.dataset.search;
+        state.query = searchBtn.dataset.search;
+        el.workspace.classList.remove("mobile-detail");
+        applyFilters();
+      }
+    });
+
+    el.detailActions.addEventListener("click", (e) => {
+      if (e.target.closest("#openInGraphBtn") && state.selected?.kind === "item") {
+        TD.setView("graph", { itemName: state.selected.data.name });
+        return;
+      }
+      const pinBtn = e.target.closest("#pinItemBtn");
+      if (!pinBtn || !state.selected || state.selected.kind !== "item") return;
+      const name = state.selected.data.name;
+      const idx = state.watchlist.indexOf(name);
+      if (idx >= 0) state.watchlist.splice(idx, 1);
+      else state.watchlist.unshift(name);
+      saveWatchlist();
+      renderWatchlist();
+      updateNavUi();
+    });
+
+    el.backBtn.addEventListener("click", () => {
+      if (state.histIdx > 0) {
+        state.histIdx -= 1;
+        const entry = state.history[state.histIdx];
+        selectEntry(entry.kind, entry.data, { fromHistory: true });
+      }
+    });
+    el.fwdBtn.addEventListener("click", () => {
+      if (state.histIdx < state.history.length - 1) {
+        state.histIdx += 1;
+        const entry = state.history[state.histIdx];
+        selectEntry(entry.kind, entry.data, { fromHistory: true });
+      }
+    });
+    el.mobileBackBtn.addEventListener("click", () => el.workspace.classList.remove("mobile-detail"));
+    el.breadcrumbs.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-hist]");
+      if (!btn) return;
+      const idx = Number(btn.dataset.hist);
+      if (idx >= 0 && idx < state.history.length) {
+        state.histIdx = idx;
+        const entry = state.history[idx];
+        selectEntry(entry.kind, entry.data, { fromHistory: true });
+      }
+    });
+  }
+
+  Object.assign(TD, {
+    applyFilters,
+    renderList,
+    appendListChunk,
+    selectEntry,
+    selectItem,
+    selectBoss,
+    updateNavUi,
+    updateKbFocus,
+    renderLanding,
+    renderBossDetail,
+    renderDetail,
+    initFilterPills,
+    initWiki,
+  });
+})();

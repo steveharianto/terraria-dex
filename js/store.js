@@ -1,0 +1,637 @@
+/* TerrariaDex — Data Store, O(1) Indexes, Recipe & Query Engine */
+(() => {
+  "use strict";
+
+  const DATA = window.TERRARIA_DATA;
+  if (!DATA || !Array.isArray(DATA.items)) {
+    const body = document.getElementById("detailBody");
+    if (body) {
+      body.innerHTML =
+        '<div class="card">Failed to load <code>data/terraria-data.js</code>. Run <code>python scripts/scrape_wiki.py</code> first.</div>';
+    }
+    return;
+  }
+
+  const CATEGORIES = [
+    ["all", "All"],
+    ["bosses", "Bosses"],
+    ["weapons", "Weapons"],
+    ["armor", "Armor"],
+    ["accessories", "Accessories"],
+    ["tools", "Tools"],
+    ["potions", "Potions"],
+    ["ammo", "Ammo"],
+    ["materials", "Materials"],
+    ["stations", "Stations"],
+    ["summons", "Summons"],
+    ["blocks", "Blocks"],
+    ["vanity", "Vanity"],
+    ["misc", "Misc"],
+  ];
+
+  const SOURCES = [
+    ["any", "Any"],
+    ["craft", "Craft"],
+    ["shimmer", "Shimmer"],
+    ["drop", "Drop"],
+    ["loot", "Chest/Crate"],
+    ["buy", "Buy"],
+  ];
+
+  const ICONIC_ITEMS = [
+    "Zenith",
+    "Terraspark Boots",
+    "Ankh Shield",
+    "Shellphone",
+    "Terra Blade",
+    "Rod of Discord",
+    "Solar Flare Breastplate",
+    "Minishark",
+    "Super Healing Potion",
+    "Night's Edge",
+  ];
+
+  const KEY_BOSSES = [
+    "Eye of Cthulhu",
+    "Wall of Flesh",
+    "The Twins",
+    "Plantera",
+    "Golem",
+    "Duke Fishron",
+    "Empress of Light",
+    "Moon Lord",
+  ];
+
+  const BANDS = [
+    { id: 0, label: "Start", rule: "r ≤ 1", bosses: ["King Slime"] },
+    { id: 1, label: "Early · Post-EoC/Evil", rule: "r 2", bosses: ["Eye of Cthulhu", "Eater of Worlds", "Brain of Cthulhu", "Dark Mage"] },
+    { id: 2, label: "Pre-WoF · Dungeon/Hell", rule: "r 3", bosses: ["Queen Bee", "Skeletron", "Deerclops", "Wall of Flesh"] },
+    { id: 3, label: "Early Hardmode", rule: "r 4", bosses: ["Queen Slime", "Dreadnautilus", "Flying Dutchman"] },
+    { id: 4, label: "Mech Bosses", rule: "r 5", bosses: ["The Twins", "The Destroyer", "Skeletron Prime", "Ogre"] },
+    { id: 5, label: "Post-Mech", rule: "r 6", bosses: ["Mothron", "Mourning Wood", "Pumpking", "Everscream", "Santa-NK1", "Ice Queen"] },
+    { id: 6, label: "Plantera", rule: "r 7", bosses: ["Plantera"] },
+    { id: 7, label: "Post-Plantera / Golem", rule: "r 8", bosses: ["Golem", "Duke Fishron", "Empress of Light", "Betsy", "Martian Saucer"] },
+    { id: 8, label: "Lunar", rule: "r 9", bosses: ["Lunatic Cultist", "Solar Pillar", "Vortex Pillar", "Nebula Pillar", "Stardust Pillar"] },
+    { id: 9, label: "Moon Lord", rule: "r 10", bosses: ["Moon Lord"] },
+    { id: 10, label: "Endgame / Dev", rule: "r ≥ 11", bosses: [] },
+  ];
+
+  const PG_COLS = ["Melee", "Ranged", "Magic", "Summon", "Armor", "Acc"];
+
+  const STATION_TO_ITEMS = {
+    "Iron / Lead Anvil": ["Iron Anvil", "Lead Anvil"],
+    "Mythril / Orichalcum Anvil": ["Mythril Anvil", "Orichalcum Anvil"],
+    "Adamantite / Titanium Forge": ["Adamantite Forge", "Titanium Forge"],
+    "Demon / Crimson Altar": [],
+    "Placed Bottle": ["Bottle", "Alchemy Table"],
+    "Cooking Pot": ["Cooking Pot", "Cauldron"],
+    "Work Bench and Ecto Mist": ["Work Bench"],
+    "Heavy Assembler and Ecto Mist": ["Heavy Assembler"],
+    "Loom and Ecto Mist": ["Loom"],
+    "Table and Chair": ["Wooden Table", "Wooden Chair"],
+  };
+
+  const INGREDIENT_ALIASES = {
+    "Blue Jellyfish (bait)": "Blue Jellyfish",
+    "Green Jellyfish (bait)": "Green Jellyfish",
+    "Pink Jellyfish (bait)": "Pink Jellyfish",
+  };
+
+  const ITEMS = DATA.items;
+  const BOSSES = DATA.bosses || [];
+  const ARMOR_SETS = DATA.armorSets || {};
+  const ANY_GROUPS = DATA.anyGroups || {};
+
+  // O(1) lookup maps
+  const byName = new Map();
+  const byNameLower = new Map();
+  const byId = new Map();
+  const usedIn = new Map();
+  const stationRecipes = new Map();
+  const searchMeta = new Map();
+
+  const bossByName = new Map();
+  const bossByAlias = new Map();
+  const bagToBoss = new Map();
+  const summonToBosses = new Map();
+  const bossDropsMap = new Map();
+  const bossSearchMeta = new Map();
+
+  function resolveItemByName(name) {
+    if (!name) return null;
+    const mapped = INGREDIENT_ALIASES[name] || name;
+    return byName.get(mapped) || byNameLower.get(mapped.toLowerCase()) || null;
+  }
+
+  function resolveStationItems(stationName) {
+    if (!stationName) return [];
+    if (Object.prototype.hasOwnProperty.call(STATION_TO_ITEMS, stationName)) {
+      return STATION_TO_ITEMS[stationName].map((n) => byName.get(n)).filter(Boolean);
+    }
+    const direct = byName.get(stationName);
+    if (direct) return [direct];
+    const parts = stationName.split(/\s*(?:\/| and )\s*/i);
+    const out = [];
+    for (const p of parts) {
+      const it = byName.get(p.trim());
+      if (it && !out.includes(it)) out.push(it);
+    }
+    return out;
+  }
+
+  // Pass 1: Index bosses (O(BOSSES))
+  const bossDropSeen = new Map();
+  function addBossDrop(bossName, entry) {
+    let seen = bossDropSeen.get(bossName);
+    if (!seen) {
+      seen = new Set();
+      bossDropSeen.set(bossName, seen);
+    }
+    if (seen.has(entry.item.id)) return;
+    seen.add(entry.item.id);
+    bossDropsMap.get(bossName).push(entry);
+  }
+
+  for (const boss of BOSSES) {
+    bossByName.set(boss.name, boss);
+    bossByAlias.set(boss.name.toLowerCase(), boss);
+    if (boss.aliases) {
+      for (const a of boss.aliases) bossByAlias.set(a.toLowerCase(), boss);
+    }
+    if (boss.bag) bagToBoss.set(boss.bag, boss.name);
+    for (const sItem of boss.summonItems || []) {
+      const list = summonToBosses.get(sItem) || [];
+      if (!list.includes(boss)) list.push(boss);
+      summonToBosses.set(sItem, list);
+    }
+    const extra = [
+      boss.tier,
+      boss.biome,
+      boss.shortSpawn,
+      ...(boss.summonItems || []),
+      ...(boss.aliases || []),
+      ...(boss.methods || []),
+    ];
+    bossSearchMeta.set(boss.name, {
+      nameLower: boss.name.toLowerCase(),
+      extraLower: extra.join(" ").toLowerCase(),
+    });
+    bossDropsMap.set(boss.name, []);
+  }
+
+  // Pass 2: Single pass over ITEMS for name/id, search meta, boss drops, bag loot & usedIn
+  const usedInSeen = new Map();
+  function addUsedIn(targetKey, entry) {
+    let arr = usedIn.get(targetKey);
+    let seen = usedInSeen.get(targetKey);
+    if (!arr) {
+      arr = [];
+      seen = new Set();
+      usedIn.set(targetKey, arr);
+      usedInSeen.set(targetKey, seen);
+    }
+    const sig = `${entry.item.id}|${entry.st}|${entry.sh ? 1 : 0}`;
+    if (seen.has(sig)) return;
+    seen.add(sig);
+    arr.push(entry);
+  }
+
+  const pendingBagDrops = [];
+
+  for (const item of ITEMS) {
+    const nameLower = item.name.toLowerCase();
+    byName.set(item.name, item);
+    byNameLower.set(nameLower, item);
+    byId.set(item.id, item);
+
+    const extra = [];
+    const stationsLower = [];
+
+    if (item.rec) {
+      for (const r of item.rec) {
+        extra.push(r.st);
+        stationsLower.push(r.st.toLowerCase());
+        for (const [ingName, qty] of r.ings) {
+          extra.push(ingName);
+          const entry = { item, st: r.st, amt: r.amt || 1, sh: !!r.sh, qty: qty || 1, via: ingName };
+          addUsedIn(ingName, entry);
+          const members = ANY_GROUPS[ingName];
+          if (members) {
+            for (const m of members) addUsedIn(m, entry);
+          }
+        }
+      }
+    }
+
+    if (item.drops) {
+      for (const d of item.drops) {
+        extra.push(d.src);
+        if (d.env) extra.push(d.env);
+        const boss = bossByAlias.get(d.src.toLowerCase());
+        if (boss) {
+          addBossDrop(boss.name, {
+            item,
+            rate: d.rate || "—",
+            qty: d.qty || "1",
+            note: d.note || "",
+            viaBag: false,
+          });
+        }
+      }
+    }
+
+    if (item.loot) {
+      for (const l of item.loot) {
+        extra.push(l.src);
+        const bagBoss = bagToBoss.get(l.src);
+        if (bagBoss) {
+          pendingBagDrops.push([bagBoss, {
+            item,
+            rate: `${l.rate || "—"} (Bag)`,
+            qty: l.qty || "1",
+            note: l.note || "",
+            viaBag: true,
+          }]);
+        }
+      }
+    }
+
+    if (item.buy) {
+      if (item.buy.npcs) extra.push(...item.buy.npcs);
+      if (item.buy.cost) extra.push(item.buy.cost);
+    }
+    if (item.fx) extra.push(...item.fx);
+    if (item.set) extra.push(item.set);
+    if (item.src) extra.push(...item.src);
+
+    searchMeta.set(item.id, {
+      nameLower,
+      extraLower: extra.join(" ").toLowerCase(),
+      stationsLower: stationsLower.join(" "),
+      clsLower: (item.st && item.st.cls ? item.st.cls : "").toLowerCase(),
+    });
+  }
+
+  // Apply bag drops after direct drops so direct drops take priority on duplicate item IDs
+  for (const [bossName, entry] of pendingBagDrops) {
+    addBossDrop(bossName, entry);
+  }
+  for (const list of bossDropsMap.values()) {
+    list.sort((a, b) => (b.item.r - a.item.r) || a.item.name.localeCompare(b.item.name));
+  }
+  for (const list of usedIn.values()) {
+    list.sort((a, b) => (b.item.r - a.item.r) || a.item.name.localeCompare(b.item.name));
+  }
+
+  // Index crafting stations now that byName is populated
+  const stationSeen = new Map();
+  for (const item of ITEMS) {
+    if (!item.rec) continue;
+    for (const r of item.rec) {
+      if (r.sh) continue;
+      const benches = resolveStationItems(r.st);
+      for (const bench of benches) {
+        let list = stationRecipes.get(bench.name);
+        let seen = stationSeen.get(bench.name);
+        if (!list) {
+          list = [];
+          seen = new Set();
+          stationRecipes.set(bench.name, list);
+          stationSeen.set(bench.name, seen);
+        }
+        const sig = `${item.id}|${r.st}`;
+        if (seen.has(sig)) continue;
+        seen.add(sig);
+        list.push({ item, st: r.st, amt: r.amt || 1, ings: r.ings });
+      }
+    }
+  }
+  for (const list of stationRecipes.values()) {
+    list.sort((a, b) => (b.item.r - a.item.r) || a.item.name.localeCompare(b.item.name));
+  }
+
+  // Persistence helpers
+  function loadJson(key, sanitize) {
+    try {
+      const raw = localStorage.getItem(key);
+      return sanitize(raw ? JSON.parse(raw) : []);
+    } catch {
+      return sanitize([]);
+    }
+  }
+
+  function saveJson(key, val) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
+    } catch {
+      // Ignore storage quota or private-mode restrictions
+    }
+  }
+
+  // Shared application state
+  const state = {
+    view: "wiki", // wiki | grid | graph
+    query: "",
+    cat: "all",
+    src: "any",
+    prog: "all",
+    sort: "relevance",
+    filtered: [],
+    renderedCount: 0,
+    kbIndex: -1,
+    selected: null, // { kind: 'item' | 'boss', data }
+    recipeTab: "direct", // direct | tree | base
+    usedFilter: "",
+    stationFilter: "",
+    stationShowAll: false,
+    history: [],
+    histIdx: -1,
+    watchlist: loadJson("terrariadex_watchlist", (a) => (Array.isArray(a) ? a.filter((n) => byName.has(n)) : [])),
+    recentQueries: loadJson("td_recent_queries", (a) => (Array.isArray(a) ? a.slice(0, 8) : [])),
+  };
+
+  // Cached DOM references
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    totalBadge: $("totalBadge"),
+    brandHome: $("brandHome"),
+    modeTabs: document.querySelectorAll(".mode-tab"),
+    wikiView: $("wikiView"),
+    gridView: $("gridView"),
+    graphView: $("graphView"),
+    searchInput: $("searchInput"),
+    clearSearchBtn: $("clearSearchBtn"),
+    openSpotlightBtn: $("openSpotlightBtn"),
+    catFilters: $("catFilters"),
+    srcFilters: $("srcFilters"),
+    progFilters: $("progFilters"),
+    sortSelect: $("sortSelect"),
+    resultCount: $("resultCount"),
+    resetFiltersBtn: $("resetFiltersBtn"),
+    itemList: $("itemList"),
+    workspace: $("workspace"),
+    detailBody: $("detailBody"),
+    detailActions: $("detailActions"),
+    backBtn: $("backBtn"),
+    fwdBtn: $("fwdBtn"),
+    mobileBackBtn: $("mobileBackBtn"),
+    breadcrumbs: $("breadcrumbs"),
+    watchlistBtn: $("watchlistBtn"),
+    watchlistCount: $("watchlistCount"),
+    watchlistDrawer: $("watchlistDrawer"),
+    watchlistBody: $("watchlistBody"),
+    closeWatchlistBtn: $("closeWatchlistBtn"),
+    groupModal: $("groupModal"),
+    groupModalTitle: $("groupModalTitle"),
+    groupModalBody: $("groupModalBody"),
+    closeGroupModalBtn: $("closeGroupModalBtn"),
+    // Spotlight
+    spotBackdrop: $("spotlightBackdrop"),
+    spotShell: $("spotShell"),
+    spotInput: $("spotInput"),
+    spotClearBtn: $("spotClearBtn"),
+    spotHints: $("spotHints"),
+    spotRecent: $("spotRecent"),
+    spotList: $("spotList"),
+    spotPreview: $("spotPreview"),
+    // Progression Grid
+    pgStageSelect: $("pgStageSelect"),
+    pgMatrixBody: $("pgMatrixBody"),
+    pgDrawer: $("pgDrawer"),
+    pgDrawerTitle: $("pgDrawerTitle"),
+    pgDrawerBody: $("pgDrawerBody"),
+    pgDrawerClose: $("pgDrawerClose"),
+    // Fullscreen Graph
+    graphJumpInput: $("graphJumpInput"),
+    graphJumpDd: $("graphJumpDd"),
+    graphBackBtn: $("graphBackBtn"),
+    graphCrumbs: $("graphCrumbs"),
+    graphOpenWikiBtn: $("graphOpenWikiBtn"),
+    graphCanvasWrap: $("graphCanvasWrap"),
+    graphStage: $("graphStage"),
+    // Floating Tooltip
+    tTooltip: $("tTooltip"),
+  };
+
+  // Recipe & crafting tree helpers
+  function standardRecipes(item) {
+    return item && item.rec ? item.rec.filter((r) => !r.sh) : [];
+  }
+
+  function shimmerRecipes(item) {
+    return item && item.rec ? item.rec.filter((r) => r.sh) : [];
+  }
+
+  function pickPrimaryRecipe(item) {
+    const std = standardRecipes(item);
+    if (!std.length) return null;
+    return std.find((r) => r.st !== "Chlorophyte Extractinator") || std[0];
+  }
+
+  function orderedRecipes(item) {
+    if (!item || !item.rec || !item.rec.length) return [];
+    const std = standardRecipes(item).slice().sort((a, b) => {
+      const ae = a.st === "Chlorophyte Extractinator" ? 1 : 0;
+      const be = b.st === "Chlorophyte Extractinator" ? 1 : 0;
+      return ae - be;
+    });
+    return [...std, ...shimmerRecipes(item)];
+  }
+
+  function buildCraftingTree(name, qty, depth, visited) {
+    const item = resolveItemByName(name);
+    if (!item || depth >= 9 || visited.has(item.name)) {
+      return { name, item, qty, recipe: null, children: [] };
+    }
+    const recipe = pickPrimaryRecipe(item);
+    if (!recipe) return { name: item.name, item, qty, recipe: null, children: [] };
+    const nextVisited = new Set(visited);
+    nextVisited.add(item.name);
+    const crafts = Math.ceil(qty / (recipe.amt || 1));
+    const children = recipe.ings.map(([ingName, ingQty]) =>
+      buildCraftingTree(ingName, (ingQty || 1) * crafts, depth + 1, nextVisited)
+    );
+    return { name: item.name, item, qty, recipe, children };
+  }
+
+  function collectBaseMaterials(node, outMap) {
+    if (!node.children || !node.children.length) {
+      outMap.set(node.name, (outMap.get(node.name) || 0) + node.qty);
+      return;
+    }
+    for (const child of node.children) collectBaseMaterials(child, outMap);
+  }
+
+  const quickHintCache = new Map();
+  function getQuickHint(ingName) {
+    if (quickHintCache.has(ingName)) return quickHintCache.get(ingName);
+    let hint = "";
+    if (ANY_GROUPS[ingName]) {
+      hint = `Group (${ANY_GROUPS[ingName].length} options)`;
+    } else {
+      const item = resolveItemByName(ingName);
+      if (item) {
+        const rec = pickPrimaryRecipe(item);
+        if (rec) {
+          hint = `Craft @ ${rec.st}`;
+        } else if (item.buy) {
+          const who = item.buy.npcs && item.buy.npcs.length ? item.buy.npcs[0] : "NPC";
+          hint = `Buy: ${who}${item.buy.cost ? " · " + item.buy.cost : ""}`;
+        } else if (item.drops && item.drops.length) {
+          const more = item.drops.length > 1 ? ` +${item.drops.length - 1}` : "";
+          hint = `Drop: ${item.drops[0].src}${item.drops[0].rate ? " · " + item.drops[0].rate : ""}${more}`;
+        } else if (item.loot && item.loot.length) {
+          const more = item.loot.length > 1 ? ` +${item.loot.length - 1}` : "";
+          hint = `Loot: ${item.loot[0].src}${more}`;
+        } else if (shimmerRecipes(item).length) {
+          hint = `Shimmer: ${shimmerRecipes(item)[0].ings[0][0]}`;
+        } else if (item.src && item.src.length) {
+          hint = item.src[0];
+        }
+      }
+    }
+    quickHintCache.set(ingName, hint);
+    return hint;
+  }
+
+  // Query operator parser & search engine (@station, #class, !boss)
+  function parseQueryOperators(raw) {
+    let s = (raw || "").trim();
+    let bossOnly = false;
+    if (s.startsWith("!")) {
+      bossOnly = true;
+      s = s.slice(1).trim();
+    }
+    const stations = [];
+    const classes = [];
+    const textTokens = [];
+    for (const tok of s.split(/\s+/).filter(Boolean)) {
+      if (tok.startsWith("@") && tok.length > 1) {
+        stations.push(tok.slice(1).toLowerCase());
+      } else if (tok.startsWith("#") && tok.length > 1) {
+        classes.push(tok.slice(1).toLowerCase());
+      } else {
+        textTokens.push(tok.toLowerCase());
+      }
+    }
+    return { bossOnly, stations, classes, text: textTokens.join(" ") };
+  }
+
+  function scoreMeta(meta, q) {
+    if (!q) return 1;
+    const nl = meta.nameLower;
+    if (nl === q) return 1000;
+    if (nl.startsWith(q)) return 600;
+    const idx = nl.indexOf(q);
+    if (idx !== -1) {
+      const prev = nl[idx - 1];
+      if (prev === " " || prev === "-" || prev === "'") return 420;
+      return 260;
+    }
+    if (meta.extraLower.includes(q)) return 90;
+    return 0;
+  }
+
+  function matchesSource(item, src) {
+    if (src === "any") return true;
+    if (src === "craft") return !!(item.rec && item.rec.some((r) => !r.sh));
+    if (src === "shimmer") return !!(item.rec && item.rec.some((r) => r.sh));
+    if (src === "drop") return !!(item.drops && item.drops.length);
+    if (src === "loot") return !!(item.loot && item.loot.length);
+    if (src === "buy") return !!item.buy;
+    return true;
+  }
+
+  function queryItemsAndBosses(rawQuery, opts = {}) {
+    const parsed = parseQueryOperators(rawQuery);
+    const cat = opts.cat || "all";
+    const src = opts.src || "any";
+    const prog = opts.prog || "all";
+    const results = [];
+
+    if (parsed.bossOnly || cat === "bosses") {
+      for (const b of BOSSES) {
+        if (prog === "pre" && b.hm) continue;
+        if (prog === "hm" && !b.hm) continue;
+        const s = scoreMeta(bossSearchMeta.get(b.name), parsed.text);
+        if (s <= 0) continue;
+        results.push({ kind: "boss", data: b, score: s });
+      }
+      return { parsed, results };
+    }
+
+    const hasOps = parsed.stations.length > 0 || parsed.classes.length > 0;
+    if (cat === "all" && src === "any" && !hasOps && parsed.text) {
+      for (const b of BOSSES) {
+        if (prog === "pre" && b.hm) continue;
+        if (prog === "hm" && !b.hm) continue;
+        const s = scoreMeta(bossSearchMeta.get(b.name), parsed.text);
+        if (s >= 260) results.push({ kind: "boss", data: b, score: s + 50 });
+      }
+    }
+
+    for (const item of ITEMS) {
+      if (cat !== "all" && item.cat !== cat) continue;
+      if (prog === "pre" && item.hm) continue;
+      if (prog === "hm" && !item.hm) continue;
+      if (src !== "any" && !matchesSource(item, src)) continue;
+
+      const meta = searchMeta.get(item.id);
+      if (parsed.stations.length) {
+        if (!meta.stationsLower || !parsed.stations.every((st) => meta.stationsLower.includes(st))) continue;
+      }
+      if (parsed.classes.length) {
+        if (!meta.clsLower || !parsed.classes.some((c) => meta.clsLower.includes(c))) continue;
+      }
+      const s = scoreMeta(meta, parsed.text);
+      if (s <= 0) continue;
+      results.push({ kind: "item", data: item, score: s });
+    }
+    return { parsed, results };
+  }
+
+  window.TerrariaDex = {
+    // Constants & datasets
+    CATEGORIES,
+    SOURCES,
+    ICONIC_ITEMS,
+    KEY_BOSSES,
+    BANDS,
+    PG_COLS,
+    ITEMS,
+    BOSSES,
+    ARMOR_SETS,
+    ANY_GROUPS,
+    // Indexes
+    byName,
+    byNameLower,
+    byId,
+    usedIn,
+    stationRecipes,
+    searchMeta,
+    bossByName,
+    bossByAlias,
+    summonToBosses,
+    bossDropsMap,
+    bossSearchMeta,
+    // State & DOM
+    state,
+    el,
+    // Helpers
+    loadJson,
+    saveJson,
+    resolveItemByName,
+    resolveStationItems,
+    standardRecipes,
+    shimmerRecipes,
+    pickPrimaryRecipe,
+    orderedRecipes,
+    buildCraftingTree,
+    collectBaseMaterials,
+    getQuickHint,
+    parseQueryOperators,
+    scoreMeta,
+    matchesSource,
+    queryItemsAndBosses,
+  };
+})();
