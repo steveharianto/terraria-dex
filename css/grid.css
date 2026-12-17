@@ -40,7 +40,7 @@
 
 table.pg-matrix {
   width: 100%;
-  min-width: 1120px;
+  min-width: 1040px;
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
@@ -62,7 +62,7 @@ table.pg-matrix {
   box-shadow: inset 0 1px 0 rgba(176, 198, 255, 0.22);
 }
 .pg-matrix thead th.pg-col-stage {
-  width: 215px;
+  width: 185px;
   left: 0;
   z-index: 22;
   border-top-color: var(--gold);

@@ -72,8 +72,7 @@
     { id: 6, label: "Plantera", rule: "r 7", bosses: ["Plantera"] },
     { id: 7, label: "Post-Plantera / Golem", rule: "r 8", bosses: ["Golem", "Duke Fishron", "Empress of Light", "Betsy", "Martian Saucer"] },
     { id: 8, label: "Lunar", rule: "r 9", bosses: ["Lunatic Cultist", "Solar Pillar", "Vortex Pillar", "Nebula Pillar", "Stardust Pillar"] },
-    { id: 9, label: "Moon Lord", rule: "r 10", bosses: ["Moon Lord"] },
-    { id: 10, label: "Endgame / Dev", rule: "r ≥ 11", bosses: [] },
+    { id: 9, label: "Moon Lord / Endgame", rule: "r ≥ 10", bosses: ["Moon Lord"] },
   ];
 
   const PG_COLS = ["Melee", "Ranged", "Magic", "Summon", "Armor", "Acc"];

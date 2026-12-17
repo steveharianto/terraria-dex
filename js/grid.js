@@ -39,7 +39,7 @@
   function bandOf(r) {
     const v = Number(r) | 0;
     if (v <= 1) return 0;
-    if (v >= 11) return 10;
+    if (v >= 10) return 9;
     return v - 1;
   }
 
@@ -77,7 +77,7 @@
     if (pgBuilt) return;
     pgBuilt = true;
 
-    pgGridData = Array.from({ length: 11 }, () => ({
+    pgGridData = Array.from({ length: BANDS.length }, () => ({
       Melee: [], Ranged: [], Magic: [], Summon: [], Armor: [], Acc: [],
     }));
 

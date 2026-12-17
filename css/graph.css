@@ -383,6 +383,10 @@
     order: 4;
     min-height: 34px;
   }
+  #graphCollapseBtn {
+    order: 4;
+    min-height: 34px;
+  }
   #graphCrumbs {
     order: 5;
     flex: 1 1 120px;

@@ -123,7 +123,7 @@
       const rightNodes = shownUsed.map((u, i) => {
         const nodeId = `${prefix}R_${i}`;
         edges.push({ fromId: centerId, toId: nodeId, qty: u.qty || 1, kind: u.sh ? "shimmer" : "used" });
-        return { id: nodeId, ...u };
+        return { id: nodeId, name: u.item.name, ...u };
       });
 
       return { focusItem, recs, activeRec, depthCols, usedAll, rightNodes, edges, centerId, prefix };

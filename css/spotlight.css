@@ -46,6 +46,7 @@
   color: #fff;
 }
 .spot-input::placeholder { color: var(--dim); font-weight: 500; }
+.spot-input::-webkit-search-cancel-button { display: none; }
 
 .spot-hints, .spot-recent {
   display: flex;
