@@ -17,7 +17,7 @@
     ["bosses", "Bosses"],
     ["npcs", "NPCs"],
     ["events", "Events"],
-    ["enemies", "Enemies"],
+    ["enemies", "Bestiary"],
     ["biomes", "Biomes"],
     ["buffs", "Buffs"],
     ["weapons", "Weapons"],
@@ -42,6 +42,48 @@
     ["loot", "Chest/Crate"],
     ["buy", "Buy"],
   ];
+
+  const SECTION_SUBFILTERS = {
+    enemies: [
+      ["all", "All"],
+      ["Enemy", "Enemies"],
+      ["Mini-Boss", "Mini-Bosses"],
+      ["Critter", "Critters"],
+    ],
+    buffs: [
+      ["all", "All"],
+      ["Debuff", "Debuffs"],
+      ["Flask", "Flasks"],
+      ["Buff", "Buffs"],
+      ["Station", "Stations"],
+    ],
+    bosses: [
+      ["all", "All"],
+      ["Pre-HM", "Pre-HM"],
+      ["Hardmode", "Hardmode"],
+      ["Event", "Event Bosses"],
+    ],
+    npcs: [
+      ["all", "All"],
+      ["Pre-HM", "Pre-HM"],
+      ["Hardmode", "Hardmode"],
+      ["Town Pet", "Pets & Slimes"],
+    ],
+    events: [
+      ["all", "All"],
+      ["Pre-HM", "Pre-HM"],
+      ["Weather", "Weather"],
+      ["Hardmode", "Hardmode"],
+      ["Seasonal", "Seasonal"],
+    ],
+    biomes: [
+      ["all", "All"],
+      ["Surface", "Surface"],
+      ["Underground", "Underground"],
+      ["Evil", "Evil & HM"],
+      ["Special", "Special"],
+    ],
+  };
 
   const ICONIC_ITEMS = [
     "Zenith",
@@ -732,6 +774,7 @@
     query: "",
     cat: "all",
     src: "any",
+    subFilter: "all",
     prog: "all",
     sort: "relevance",
     filtered: [],
@@ -796,6 +839,7 @@
     detailActions: $("detailActions"),
     backBtn: $("backBtn"),
     fwdBtn: $("fwdBtn"),
+    mobileHomeBtn: $("mobileHomeBtn"),
     mobileBackBtn: $("mobileBackBtn"),
     breadcrumbs: $("breadcrumbs"),
     drawerBackdrop: $("drawerBackdrop"),
@@ -992,10 +1036,50 @@
     return true;
   }
 
+  const ICONIC_SET = new Set(ICONIC_ITEMS);
+  function defaultItemRank(item) {
+    if (!item) return 0;
+    const iconicIdx = ICONIC_ITEMS.indexOf(item.name);
+    if (iconicIdx >= 0) return 100 - iconicIdx;
+    const r = Number(item.r);
+    // Keep Master (-13) / Expert (-12) relics, pets, and vanity below core combat/progression gear on default empty list
+    if (r === -13 || r === -12) {
+      if (item.cat === "weapons" || item.cat === "accessories" || item.cat === "armor") return 11.5;
+      return 3.5;
+    }
+    return raritySortRank(r);
+  }
+
+  function matchesSubFilter(cat, obj, sub) {
+    if (!sub || sub === "all") return true;
+    if (cat === "enemies") return (obj.kind || "Enemy") === sub;
+    if (cat === "buffs") return obj.kind === sub;
+    if (cat === "bosses") {
+      if (sub === "Event") return obj.tier === "Event";
+      if (sub === "Pre-HM") return !obj.hm && obj.tier !== "Event";
+      if (sub === "Hardmode") return !!obj.hm && obj.tier !== "Event";
+    }
+    if (cat === "npcs") {
+      if (sub === "Town Pet") return obj.tier === "Town Pet" || obj.tier === "Town Slime";
+      if (sub === "Pre-HM") return !obj.hm && obj.tier !== "Town Pet" && obj.tier !== "Town Slime";
+      if (sub === "Hardmode") return !!obj.hm && obj.tier !== "Town Pet" && obj.tier !== "Town Slime";
+    }
+    if (cat === "events") return obj.tier === sub;
+    if (cat === "biomes") {
+      const t = (obj.tier || "").toLowerCase();
+      if (sub === "Surface") return t.includes("surface") || t.includes("guide") || t.includes("space");
+      if (sub === "Underground") return t.includes("underground") || t.includes("ug") || t.includes("mini-biome");
+      if (sub === "Evil") return t.includes("evil") || t.includes("hardmode");
+      if (sub === "Special") return t.includes("special") || t.includes("structure");
+    }
+    return true;
+  }
+
   function queryItemsAndBosses(rawQuery, opts = {}) {
     const parsed = parseQueryOperators(rawQuery);
     const cat = opts.cat || "all";
     const src = opts.src || "any";
+    const subFilter = opts.subFilter || "all";
     const prog = opts.prog || "all";
     const results = [];
 
@@ -1003,6 +1087,7 @@
       for (const b of BOSSES) {
         if (prog === "pre" && b.hm) continue;
         if (prog === "hm" && !b.hm) continue;
+        if (!parsed.bossOnly && !matchesSubFilter("bosses", b, subFilter)) continue;
         const s = scoreMeta(bossSearchMeta.get(b.name), parsed.text);
         if (s <= 0) continue;
         results.push({ kind: "boss", data: b, score: s });
@@ -1014,6 +1099,7 @@
       for (const n of NPCS) {
         if (prog === "pre" && n.hm) continue;
         if (prog === "hm" && !n.hm) continue;
+        if (!parsed.npcOnly && !matchesSubFilter("npcs", n, subFilter)) continue;
         const s = scoreMeta(npcSearchMeta.get(n.name), parsed.text);
         if (s <= 0) continue;
         results.push({ kind: "npc", data: n, score: s });
@@ -1025,6 +1111,7 @@
       for (const ev of EVENTS) {
         if (prog === "pre" && ev.hm) continue;
         if (prog === "hm" && !ev.hm) continue;
+        if (!parsed.eventOnly && !matchesSubFilter("events", ev, subFilter)) continue;
         const s = scoreMeta(eventSearchMeta.get(ev.name), parsed.text);
         if (s <= 0) continue;
         results.push({ kind: "event", data: ev, score: s });
@@ -1036,6 +1123,7 @@
       for (const en of ENEMIES) {
         if (prog === "pre" && en.hm) continue;
         if (prog === "hm" && !en.hm) continue;
+        if (!matchesSubFilter("enemies", en, subFilter)) continue;
         const s = scoreMeta(enemySearchMeta.get(en.name), parsed.text);
         if (s <= 0) continue;
         results.push({ kind: "enemy", data: en, score: s });
@@ -1047,6 +1135,7 @@
       for (const bm of BIOMES) {
         if (prog === "pre" && bm.hm) continue;
         if (prog === "hm" && !bm.hm) continue;
+        if (!matchesSubFilter("biomes", bm, subFilter)) continue;
         const s = scoreMeta(biomeSearchMeta.get(bm.name), parsed.text);
         if (s <= 0) continue;
         results.push({ kind: "biome", data: bm, score: s });
@@ -1058,6 +1147,7 @@
       for (const b of BUFFS) {
         if (prog === "pre" && b.hm) continue;
         if (prog === "hm" && !b.hm) continue;
+        if (!matchesSubFilter("buffs", b, subFilter)) continue;
         const s = scoreMeta(buffSearchMeta.get(b.name), parsed.text);
         if (s <= 0) continue;
         results.push({ kind: "buff", data: b, score: s });
@@ -1253,6 +1343,7 @@
     // Constants & datasets
     CATEGORIES,
     SOURCES,
+    SECTION_SUBFILTERS,
     ICONIC_ITEMS,
     KEY_BOSSES,
     BANDS,
@@ -1325,6 +1416,7 @@
     resolveStationItems,
     extractStationConditions,
     raritySortRank,
+    defaultItemRank,
     standardRecipes,
     shimmerRecipes,
     pickPrimaryRecipe,

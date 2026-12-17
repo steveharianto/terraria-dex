@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>TerrariaDex — Terraria Recipes, Sources &amp; Stats</title>
-  <meta name="description" content="Terraria wiki for looking up recipes, crafting graphs, item sources, stats, and boss spawns across 6,138 items and 34 bosses.">
+  <meta name="description" content="Terraria wiki for looking up recipes, crafting graphs, item sources, stats, boss spawns, NPCs, events, biomes, buffs, bestiary, and reforging.">
   <meta name="theme-color" content="#141b3d">
   <meta property="og:type" content="website">
   <meta property="og:title" content="TerrariaDex — Terraria Recipes, Sources &amp; Stats">
@@ -42,7 +42,7 @@
           type="search"
           autocomplete="off"
           spellcheck="false"
-          placeholder="Search items, @bench, #melee, !boss, $npc, ~event..."
+          placeholder="Search items, bosses, NPCs, @bench, #class..."
           aria-label="Search Terraria items"
         >
         <button id="clearSearchBtn" class="icon-btn hidden" title="Clear search (Esc)" aria-label="Clear search">✕</button>
@@ -105,6 +105,7 @@
         <section class="detail-pane" id="detailPane" aria-live="polite">
           <div class="detail-nav" id="detailNav">
             <div class="nav-left">
+              <button id="mobileHomeBtn" class="t-btn nav-btn mobile-only" type="button" title="Home Hub">⌂ Home</button>
               <button id="mobileBackBtn" class="t-btn nav-btn mobile-only" type="button">← List</button>
               <button id="backBtn" class="t-btn nav-btn" type="button" title="Back (Alt+Left)" disabled>←</button>
               <button id="fwdBtn" class="t-btn nav-btn" type="button" title="Forward" disabled>→</button>
@@ -207,7 +208,7 @@
       <div id="spotShell" class="spot-shell t-panel">
         <div class="spot-input-row">
           <span class="spot-ico" aria-hidden="true">⌕</span>
-          <input id="spotInput" class="spot-input" type="search" autocomplete="off" spellcheck="false" placeholder="Jump to item, @anvil, #melee, !plantera, $goblin, ~eclipse..." aria-label="Spotlight search">
+          <input id="spotInput" class="spot-input" type="search" autocomplete="off" spellcheck="false" placeholder="Jump to items, bosses, guides, @anvil, #melee..." aria-label="Spotlight search">
           <button id="spotClearBtn" class="t-btn nav-btn hidden" type="button">Clear</button>
           <kbd class="kbd-hint">Esc</kbd>
           <button id="spotCloseBtn" class="icon-btn mobile-only" type="button" aria-label="Close Spotlight">✕</button>

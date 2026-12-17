@@ -7,7 +7,10 @@
 
   const {
     ICONIC_ITEMS,
+    KEY_BOSSES,
     byName,
+    bossByName,
+    biomeByName,
     usedIn,
     npcShopMap,
     eventDropsMap,
@@ -105,7 +108,21 @@
     let entries = [];
     let totalMatches = 0;
     if (!raw.trim()) {
-      entries = ICONIC_ITEMS.map((n) => byName.get(n)).filter(Boolean).map((it) => ({ kind: "item", data: it, score: 1 }));
+      const guides = [
+        { kind: "ref", data: { id: "modifiers", name: "Modifiers & Reforging Table", pool: "all", q: "" }, score: 10 },
+        { kind: "ref", data: { id: "mobility", name: "Wings, Hooks & Mounts Comparison", tab: "wings", q: "" }, score: 9 },
+      ];
+      const fishHub = biomeByName.get("Fishing & Crates");
+      if (fishHub) guides.push({ kind: "biome", data: fishHub, score: 8 });
+      const topItems = ICONIC_ITEMS.slice(0, 6)
+        .map((n) => byName.get(n))
+        .filter(Boolean)
+        .map((it) => ({ kind: "item", data: it, score: 5 }));
+      const topBosses = KEY_BOSSES.slice(0, 4)
+        .map((n) => bossByName.get(n))
+        .filter(Boolean)
+        .map((b) => ({ kind: "boss", data: b, score: 4 }));
+      entries = [...guides, ...topItems, ...topBosses];
       totalMatches = entries.length;
     } else {
       const { results } = queryItemsAndBosses(raw, { cat: "all", src: "any", prog: "all" });

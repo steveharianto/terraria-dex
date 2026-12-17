@@ -8,6 +8,7 @@
   const {
     CATEGORIES,
     SOURCES,
+    SECTION_SUBFILTERS,
     ICONIC_ITEMS,
     KEY_BOSSES,
     ITEMS,
@@ -61,6 +62,7 @@
     resolveStationItems,
     extractStationConditions,
     raritySortRank,
+    defaultItemRank,
     standardRecipes,
     shimmerRecipes,
     pickPrimaryRecipe,
@@ -96,7 +98,11 @@
   function updateMobileFilterBadge() {
     if (!el.mobileFilterToggle) return;
     let activeCount = 0;
-    if (state.src !== "any") activeCount++;
+    if (SECTION_SUBFILTERS[state.cat]) {
+      if (state.subFilter !== "all") activeCount++;
+    } else if (state.src !== "any") {
+      activeCount++;
+    }
     if (state.prog !== "all") activeCount++;
     if (state.sort !== "relevance") activeCount++;
     el.mobileFilterToggle.textContent = activeCount ? `Filters (${activeCount})` : "Filters";
@@ -105,27 +111,63 @@
 
   function renderMobileQuickStrip() {
     if (!el.mobileQuickStrip) return;
-    const itemsHtml = ICONIC_ITEMS.slice(0, 6)
+    const guidesHtml = [
+      `<button type="button" class="mq-chip" style="color:var(--gold);border-color:rgba(250,204,21,0.5);" data-mq-home="1">⌂ Home</button>`,
+      `<button type="button" class="mq-chip" style="color:var(--gold);" data-ref-modifiers="all">⚒ Reforge</button>`,
+      `<button type="button" class="mq-chip" style="color:var(--accent);" data-ref-mobility="wings">✦ Wings</button>`,
+      `<button type="button" class="mq-chip" style="color:var(--biome);" data-biome="Fishing & Crates">🎣 Fishing</button>`,
+    ].join("");
+    const itemsHtml = ICONIC_ITEMS.slice(0, 4)
       .map((name) => {
         const it = byName.get(name);
         if (!it) return "";
         return `<button type="button" class="mq-chip" data-open="${esc(it.name)}"><span class="rarity-dot ${rarityClass(it.r)}">${esc(it.name)}</span></button>`;
       })
       .join("");
-    const bossesHtml = KEY_BOSSES.slice(0, 4)
+    const bossesHtml = KEY_BOSSES.slice(0, 3)
       .map((name) => {
         const b = bossByName.get(name);
         if (!b) return "";
         return `<button type="button" class="mq-chip boss" data-boss="${esc(b.name)}">${esc(b.name)}</button>`;
       })
       .join("");
-    el.mobileQuickStrip.innerHTML = `<span class="mq-lbl">Jump</span>${itemsHtml}${bossesHtml}`;
+    el.mobileQuickStrip.innerHTML = `${guidesHtml}${itemsHtml}${bossesHtml}`;
+  }
+
+  function renderSecondaryFilters() {
+    const subs = SECTION_SUBFILTERS[state.cat];
+    if (subs) {
+      el.srcFilters.innerHTML = subs
+        .map(
+          ([key, label]) =>
+            `<button type="button" class="seg-btn ${key === state.subFilter ? "active" : ""}" data-subfilter="${esc(key)}">${esc(label)}</button>`
+        )
+        .join("");
+      const hideProg = state.cat === "bosses" || state.cat === "npcs" || state.cat === "events";
+      el.progFilters.classList.toggle("hidden", hideProg);
+    } else {
+      el.srcFilters.innerHTML = SOURCES.map(
+        ([key, label]) => `<button type="button" class="seg-btn ${key === state.src ? "active" : ""}" data-src="${key}">${label}</button>`
+      ).join("");
+      el.progFilters.classList.remove("hidden");
+    }
+  }
+
+  function enterMobileListMode() {
+    el.workspace.classList.remove("mobile-home", "mobile-detail");
+    el.wikiView.classList.remove("mobile-home-active", "mobile-detail-active");
+    if (TD.syncMobileSearchBar) TD.syncMobileSearchBar();
   }
 
   // Filtering & chunked list rendering
   function applyFilters() {
     const qRaw = state.query;
-    const hasFilters = qRaw.trim() || state.cat !== "all" || state.src !== "any" || state.prog !== "all";
+    const hasFilters =
+      qRaw.trim() ||
+      state.cat !== "all" ||
+      state.src !== "any" ||
+      state.subFilter !== "all" ||
+      state.prog !== "all";
     el.resetFiltersBtn.classList.toggle("hidden", !hasFilters);
     el.clearSearchBtn.classList.toggle("hidden", !qRaw);
     if (el.mobileQuickStrip) {
@@ -133,7 +175,12 @@
     }
     updateMobileFilterBadge();
 
-    const { parsed, results } = queryItemsAndBosses(qRaw, { cat: state.cat, src: state.src, prog: state.prog });
+    const { parsed, results } = queryItemsAndBosses(qRaw, {
+      cat: state.cat,
+      src: state.src,
+      subFilter: state.subFilter,
+      prog: state.prog,
+    });
 
     if (
       parsed.bossOnly ||
@@ -153,6 +200,7 @@
       });
     } else {
       const sortMode = state.sort;
+      const isDefaultEmpty = sortMode === "relevance" && !parsed.text;
       results.sort((a, b) => {
         if (sortMode === "damage") {
           const da = a.kind === "item" && a.data.st?.dmg ? a.data.st.dmg : -1;
@@ -168,6 +216,10 @@
           if (rb !== ra) return rb - ra;
         } else if (sortMode === "name") {
           return a.data.name.localeCompare(b.data.name);
+        } else if (isDefaultEmpty) {
+          const ra = a.kind === "item" ? defaultItemRank(a.data) : 99;
+          const rb = b.kind === "item" ? defaultItemRank(b.data) : 99;
+          if (rb !== ra) return rb - ra;
         } else {
           if (b.score !== a.score) return b.score - a.score;
           if (a.kind !== b.kind) return a.kind === "boss" ? -1 : 1;
@@ -446,6 +498,8 @@
       }
     }
 
+    el.workspace.classList.remove("mobile-home");
+    el.wikiView.classList.remove("mobile-home-active");
     el.workspace.classList.add("mobile-detail");
     el.wikiView.classList.add("mobile-detail-active");
     if (TD.syncMobileSearchBar) TD.syncMobileSearchBar();
@@ -520,6 +574,8 @@
       }
     }
 
+    el.workspace.classList.remove("mobile-home");
+    el.wikiView.classList.remove("mobile-home-active");
     el.workspace.classList.add("mobile-detail");
     el.wikiView.classList.add("mobile-detail-active");
     if (TD.syncMobileSearchBar) TD.syncMobileSearchBar();
@@ -559,6 +615,8 @@
       }
     }
 
+    el.workspace.classList.remove("mobile-home");
+    el.wikiView.classList.remove("mobile-home-active");
     el.workspace.classList.add("mobile-detail");
     el.wikiView.classList.add("mobile-detail-active");
     if (TD.syncMobileSearchBar) TD.syncMobileSearchBar();
@@ -582,21 +640,33 @@
     el.backBtn.disabled = state.histIdx <= 0;
     el.fwdBtn.disabled = state.histIdx >= state.history.length - 1;
 
-    const start = Math.max(0, state.histIdx - 5);
-    const slice = state.history.slice(start, state.histIdx + 1);
-    el.breadcrumbs.innerHTML = slice
-      .map((entry, idx) => {
-        const realIdx = start + idx;
-        const isCur = realIdx === state.histIdx;
-        const sep = idx > 0 ? '<span class="crumb-sep">›</span>' : "";
-        return `${sep}<button type="button" class="crumb-btn ${isCur ? "current" : ""}" data-hist="${realIdx}">${esc(entry.data.name)}</button>`;
-      })
-      .join("");
-
     if (!state.selected) {
+      el.breadcrumbs.innerHTML = '<span class="crumb-btn current">⌂ Home Hub</span>';
       el.detailActions.innerHTML = "";
       return;
     }
+
+    // Hierarchical breadcrumb: Home › Section › Current Page
+    const sel = state.selected;
+    let secCat = "";
+    let secLabel = "";
+    if (sel.kind === "boss") { secCat = "bosses"; secLabel = "Bosses"; }
+    else if (sel.kind === "npc") { secCat = "npcs"; secLabel = "NPCs"; }
+    else if (sel.kind === "event") { secCat = "events"; secLabel = "Events"; }
+    else if (sel.kind === "enemy") { secCat = "enemies"; secLabel = "Bestiary"; }
+    else if (sel.kind === "biome") { secCat = "biomes"; secLabel = "Biomes"; }
+    else if (sel.kind === "buff") { secCat = "buffs"; secLabel = "Buffs"; }
+    else if (sel.kind === "ref") { secCat = ""; secLabel = "Reference Guides"; }
+    else {
+      secCat = sel.data.cat || "all";
+      secLabel = (CATEGORIES.find((c) => c[0] === secCat) || [, "Items"])[1];
+    }
+
+    const secHtml = secCat
+      ? `<button type="button" class="crumb-btn" data-jump-cat="${esc(secCat)}">${esc(secLabel)}</button>`
+      : `<span class="crumb-btn" style="cursor:default;">${esc(secLabel)}</span>`;
+    el.breadcrumbs.innerHTML = `<button type="button" class="crumb-home-btn" data-go-home="1">⌂ Home</button><span class="crumb-sep">›</span>${secHtml}<span class="crumb-sep">›</span><span class="crumb-btn current">${esc(sel.data.name)}</span>`;
+
     if (state.selected.kind === "ref") {
       const refWikiUrl =
         state.selected.data.id === "mobility"
@@ -657,30 +727,108 @@
     }
   }
 
-  // Landing view
+  // Home Hub (Desktop + Mobile)
   function renderLanding() {
     destroyEmbedGraph();
     state.selected = null;
     el.workspace.classList.remove("mobile-detail");
     el.wikiView.classList.remove("mobile-detail-active");
+    el.workspace.classList.add("mobile-home");
+    el.wikiView.classList.add("mobile-home-active");
     if (TD.syncMobileSearchBar) TD.syncMobileSearchBar();
     updateNavUi();
     syncSelectedRowClass();
     if (TD.updatePageTitle) TD.updatePageTitle();
 
-    const quickHtml = ICONIC_ITEMS.map((name) => {
-      const it = byName.get(name);
-      if (!it) return "";
-      return `
-        <button type="button" class="quick-item" data-open="${esc(it.name)}">
-          <span class="sprite-box">${spriteHtml(it)}</span>
+    const dirItems = [
+      { cat: "bosses", label: "Bosses", count: `${BOSSES.length} guides`, color: "var(--boss)", sprite: spriteHtml(bossByName.get("Eye of Cthulhu")) },
+      { cat: "npcs", label: "Town NPCs", count: `${NPCS.length} NPCs`, color: "var(--npc)", sprite: spriteHtml(npcByName.get("Guide")) },
+      { cat: "events", label: "Events", count: `${EVENTS.length} events`, color: "var(--event)", sprite: spriteHtml(eventByName.get("Solar Eclipse")) },
+      { cat: "enemies", label: "Bestiary", count: `${ENEMIES.length} entries`, color: "var(--enemy)", sprite: spriteHtml(enemyByName.get("Chaos Elemental")) },
+      { cat: "biomes", label: "Biomes", count: `${Math.max(0, BIOMES.length - 1)} biomes`, color: "var(--biome)", sprite: spriteHtml(biomeByName.get("Jungle")) },
+      { cat: "buffs", label: "Buffs & Debuffs", count: `${BUFFS.length} effects`, color: "var(--buff)", sprite: spriteHtml(buffByName.get("Ichor")) },
+      { cat: "all", label: "All Items", count: `${ITEMS.length.toLocaleString()} items`, color: "var(--gold)", sprite: spriteHtml(byName.get("Zenith")) },
+    ];
+
+    const dirHtml = dirItems
+      .map(
+        (d) => `
+        <button type="button" class="home-dir-card" data-home-cat="${esc(d.cat)}">
+          <span class="sprite-box">${d.sprite}</span>
           <span class="row-main">
-            <div class="row-title ${rarityClass(it.r)}">${esc(it.name)}</div>
-            <div class="row-sub">${primaryStatChip(it)}</div>
+            <div class="home-dir-title" style="color:${d.color};">${esc(d.label)}</div>
+            <div class="home-dir-count">${esc(d.count)}</div>
           </span>
         </button>
-      `;
-    }).join("");
+      `
+      )
+      .join("");
+
+    const guidesHtml = `
+      <button type="button" class="home-guide-card" data-ref-modifiers="all">
+        <div class="home-guide-title">⚒ Reforging &amp; Modifiers</div>
+        <div class="home-guide-sub">All ${MODIFIERS.length} prefixes + Best-in-Slot picks per class</div>
+      </button>
+      <button type="button" class="home-guide-card" data-ref-mobility="wings">
+        <div class="home-guide-title" style="color:var(--accent);">✦ Wings, Hooks &amp; Mounts</div>
+        <div class="home-guide-sub">Sortable flight time, height, speed, reach &amp; hover table</div>
+      </button>
+      <button type="button" class="home-guide-card" data-biome="Fishing & Crates">
+        <div class="home-guide-title" style="color:var(--biome);">🎣 Fishing &amp; Crates</div>
+        <div class="home-guide-sub">Fishing Power formula, 26 crates &amp; ${questFishList.length} quest fish</div>
+      </button>
+      <button type="button" class="home-guide-card" id="landingGridBtn">
+        <div class="home-guide-title" style="color:var(--green);">◈ Progression Grid</div>
+        <div class="home-guide-sub">Best weapons, armor &amp; accessories by stage × class</div>
+      </button>
+      <button type="button" class="home-guide-card" id="landingGraphBtn">
+        <div class="home-guide-title" style="color:var(--shimmer);">⑂ Crafting Graph</div>
+        <div class="home-guide-sub">Interactive recipe tree explorer (Zenith, Terraspark…)</div>
+      </button>
+    `;
+
+    const pathsHtml = `
+      <div class="home-path-card">
+        <div class="home-path-step">1 · First Night &amp; Start</div>
+        <div class="home-path-chips">
+          <button type="button" class="ov-inline-chip" data-open="Work Bench">Work Bench</button>
+          <button type="button" class="ov-inline-chip" data-biome="Forest" style="color:var(--biome);">Forest</button>
+          <button type="button" class="ov-inline-chip" data-npc="Guide" style="color:var(--npc);">Guide</button>
+          <button type="button" class="ov-inline-chip" data-boss="King Slime" style="color:var(--boss);">King Slime</button>
+          <button type="button" class="ov-inline-chip" data-boss="Eye of Cthulhu" style="color:var(--boss);">Eye of Cthulhu</button>
+        </div>
+      </div>
+      <div class="home-path-card">
+        <div class="home-path-step">2 · Pre-Hardmode Goals</div>
+        <div class="home-path-chips">
+          <button type="button" class="ov-inline-chip" data-open="Night's Edge">Night's Edge</button>
+          <button type="button" class="ov-inline-chip" data-open="Terraspark Boots">Terraspark Boots</button>
+          <button type="button" class="ov-inline-chip" data-npc="Goblin Tinkerer" style="color:var(--npc);">Goblin Tinkerer</button>
+          <button type="button" class="ov-inline-chip" data-boss="Skeletron" style="color:var(--boss);">Skeletron</button>
+          <button type="button" class="ov-inline-chip" data-boss="Wall of Flesh" style="color:var(--boss);">Wall of Flesh</button>
+        </div>
+      </div>
+      <div class="home-path-card">
+        <div class="home-path-step">3 · Hardmode Core</div>
+        <div class="home-path-chips">
+          <button type="button" class="ov-inline-chip" data-ref-mobility="wings" style="color:var(--accent);">Wings Table</button>
+          <button type="button" class="ov-inline-chip" data-buff="Ichor" style="color:var(--debuff);">Ichor</button>
+          <button type="button" class="ov-inline-chip" data-boss="The Twins" style="color:var(--boss);">Mech Bosses</button>
+          <button type="button" class="ov-inline-chip" data-boss="Plantera" style="color:var(--boss);">Plantera</button>
+          <button type="button" class="ov-inline-chip" data-event="Solar Eclipse" style="color:var(--event);">Solar Eclipse</button>
+        </div>
+      </div>
+      <div class="home-path-card">
+        <div class="home-path-step">4 · Endgame Trees</div>
+        <div class="home-path-chips">
+          <button type="button" class="ov-inline-chip" data-open="Terra Blade">Terra Blade</button>
+          <button type="button" class="ov-inline-chip" data-open="Ankh Shield">Ankh Shield</button>
+          <button type="button" class="ov-inline-chip" data-open="Shellphone">Shellphone</button>
+          <button type="button" class="ov-inline-chip" data-open="Zenith">Zenith</button>
+          <button type="button" class="ov-inline-chip" data-boss="Moon Lord" style="color:var(--boss);">Moon Lord</button>
+        </div>
+      </div>
+    `;
 
     const bossHtml = KEY_BOSSES.map((name) => {
       const b = bossByName.get(name);
@@ -697,29 +845,47 @@
     }).join("");
 
     el.detailBody.innerHTML = `
-      <div class="landing-card">
-        <div class="landing-title">TerrariaDex Quick Wiki</div>
-        <p class="landing-sub">Pure Terraria reference — recipes, interactive crafting graphs, progression grid, exact boosts, and boss spawn guides for ${ITEMS.length.toLocaleString()} items and ${BOSSES.length} bosses.</p>
-        <div class="landing-cta-row">
-          <button type="button" class="t-btn active" id="landingSpotBtn">⌕ Open Spotlight (Ctrl+K)</button>
-          <button type="button" class="t-btn" id="landingGridBtn">Progression Grid (Stage × Class)</button>
-          <button type="button" class="t-btn" id="landingGraphBtn">Crafting Graph (Zenith)</button>
-          <button type="button" class="t-btn" id="landingModsBtn">⚒ Reforging Table</button>
-          <button type="button" class="t-btn" id="landingMobBtn">✦ Wings, Hooks &amp; Mounts</button>
-        </div>
-        <div class="section-head"><span class="section-title">Popular Jump Points</span></div>
-        <div class="quick-grid" style="margin-bottom:18px;">${quickHtml}</div>
-        <div class="section-head">
-          <span class="section-title">Key Bosses (How to Spawn &amp; Drops)</span>
-          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-            <button type="button" class="text-btn" id="viewAllEventsBtn">View all ${EVENTS.length} events →</button>
-            <button type="button" class="text-btn" id="viewAllNpcsBtn">View all ${NPCS.length} NPCs →</button>
-            <button type="button" class="text-btn" id="viewAllBossesBtn">View all ${BOSSES.length} bosses →</button>
+      <div class="home-hub">
+        <div class="home-hero">
+          <div class="home-hero-top">
+            <div>
+              <div class="landing-title">TerrariaDex Quick Wiki</div>
+              <p class="landing-sub" style="margin-bottom:0;">
+                ${ITEMS.length.toLocaleString()} items · ${BOSSES.length} bosses · ${NPCS.length} NPCs · ${EVENTS.length} events · ${ENEMIES.length} bestiary · ${Math.max(0, BIOMES.length - 1)} biomes · ${BUFFS.length} buffs
+              </p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="t-btn active" id="landingSpotBtn">⌕ Spotlight (Ctrl+K)</button>
+              <button type="button" class="t-btn mobile-only" id="mobileBrowseListBtn">Browse List →</button>
+            </div>
           </div>
         </div>
-        <div class="quick-grid">${bossHtml}</div>
+
+        <div class="section" style="margin-bottom:0;">
+          <div class="section-head"><span class="section-title">Browse the Wiki</span></div>
+          <div class="home-dir-grid">${dirHtml}</div>
+        </div>
+
+        <div class="section" style="margin-bottom:0;">
+          <div class="section-head"><span class="section-title">Reference Tables &amp; Tools</span></div>
+          <div class="home-guides-grid">${guidesHtml}</div>
+        </div>
+
+        <div class="section" style="margin-bottom:0;">
+          <div class="section-head"><span class="section-title">New or Returning? Follow Progression</span></div>
+          <div class="home-path-grid">${pathsHtml}</div>
+        </div>
+
+        <div class="section" style="margin-bottom:0;">
+          <div class="section-head">
+            <span class="section-title">Key Bosses (How to Spawn &amp; Drops)</span>
+            <button type="button" class="text-btn" id="viewAllBossesBtn">View all ${BOSSES.length} bosses →</button>
+          </div>
+          <div class="quick-grid">${bossHtml}</div>
+        </div>
       </div>
     `;
+    el.detailBody.scrollTop = 0;
   }
 
   // Boss detail view
@@ -811,7 +977,31 @@
       </div>
     `;
 
-    el.detailBody.innerHTML = heroHtml + spawnHtml + dropsHtml;
+    const MAIN_BOSS_CHAIN = [
+      "King Slime", "Eye of Cthulhu", "Eater of Worlds", "Brain of Cthulhu",
+      "Queen Bee", "Skeletron", "Deerclops", "Wall of Flesh",
+      "Queen Slime", "The Twins", "The Destroyer", "Skeletron Prime",
+      "Plantera", "Golem", "Duke Fishron", "Empress of Light",
+      "Lunatic Cultist", "Moon Lord",
+    ];
+    const chainIdx = MAIN_BOSS_CHAIN.indexOf(boss.name);
+    let progBarHtml = "";
+    if (chainIdx >= 0) {
+      const prevB = chainIdx > 0 ? bossByName.get(MAIN_BOSS_CHAIN[chainIdx - 1]) : null;
+      const nextB = chainIdx < MAIN_BOSS_CHAIN.length - 1 ? bossByName.get(MAIN_BOSS_CHAIN[chainIdx + 1]) : null;
+      progBarHtml = `
+        <div class="section">
+          <div class="section-head"><span class="section-title">Boss Progression Path</span></div>
+          <div class="boss-prog-bar">
+            ${prevB ? `<button type="button" class="boss-prog-btn" data-boss="${esc(prevB.name)}">← ${esc(prevB.name)}</button>` : '<span class="mod-zero">Start of Progression</span>'}
+            <span style="font:700 11px/1 var(--mono);color:var(--muted);">Stage ${chainIdx + 1} / ${MAIN_BOSS_CHAIN.length}</span>
+            ${nextB ? `<button type="button" class="boss-prog-btn" data-boss="${esc(nextB.name)}">${esc(nextB.name)} →</button>` : '<span class="mod-pos">Final Boss</span>'}
+          </div>
+        </div>
+      `;
+    }
+
+    el.detailBody.innerHTML = heroHtml + spawnHtml + dropsHtml + progBarHtml;
     el.detailBody.scrollTop = 0;
   }
 
@@ -845,12 +1035,39 @@
       </div>
     `;
 
+    const NPC_RELATED_LINKS = {
+      "Goblin Tinkerer": [{ kind: "event", name: "Goblin Army", label: "Unlocked by Goblin Army" }],
+      "Pirate": [{ kind: "event", name: "Pirate Invasion", label: "Unlocked by Pirate Invasion" }],
+      "Santa Claus": [{ kind: "event", name: "Frost Legion", label: "Unlocked by Frost Legion" }, { kind: "event", name: "Christmas", label: "Christmas Seasonal" }],
+      "Tavernkeep": [{ kind: "event", name: "Old One's Army", label: "Starts Old One's Army" }],
+      "Dryad": [{ kind: "boss", name: "Eye of Cthulhu", label: "Defeat Eye of Cthulhu / Evil Boss" }],
+      "Witch Doctor": [{ kind: "boss", name: "Queen Bee", label: "Defeat Queen Bee" }],
+      "Clothier": [{ kind: "boss", name: "Skeletron", label: "Defeat Skeletron" }],
+      "Wizard": [{ kind: "boss", name: "Wall of Flesh", label: "Enter Hardmode (Wall of Flesh)" }],
+      "Tax Collector": [{ kind: "biome", name: "Underworld", label: "Purify Tortured Soul in Underworld" }],
+      "Steampunker": [{ kind: "boss", name: "The Destroyer", label: "Defeat any Mechanical Boss" }],
+      "Cyborg": [{ kind: "boss", name: "Plantera", label: "Defeat Plantera" }],
+      "Truffle": [{ kind: "biome", name: "Glowing Mushroom", label: "Surface Glowing Mushroom House" }],
+      "Princess": [{ kind: "boss", name: "Plantera", label: "All other Town NPCs moved in" }],
+    };
+    const relLinks = NPC_RELATED_LINKS[npc.name] || [];
+    const relChipsHtml = relLinks.length
+      ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;">${relLinks
+          .map((rl) => {
+            if (rl.kind === "event") return `<button type="button" class="ov-inline-chip" style="color:var(--event);" data-event="${esc(rl.name)}"><span>${esc(rl.label)}</span><span class="event-pill">EVENT</span></button>`;
+            if (rl.kind === "boss") return `<button type="button" class="ov-inline-chip" style="color:var(--boss);" data-boss="${esc(rl.name)}"><span>${esc(rl.label)}</span><span class="boss-pill">BOSS</span></button>`;
+            return `<button type="button" class="ov-inline-chip" style="color:var(--biome);" data-biome="${esc(rl.name)}"><span>${esc(rl.label)}</span><span class="biome-pill">BIOME</span></button>`;
+          })
+          .join("")}</div>`
+      : "";
+
     const unlockHtml = `
       <div class="section">
         <div class="section-head"><span class="section-title">How to Unlock &amp; Role</span></div>
         <div class="card overview-card">
           <p class="overview-lead">${esc(npc.role)}.</p>
           <ul class="spawn-list">${(npc.unlock || []).map((u) => `<li>${highlightNumbersHtml(u)}</li>`).join("")}</ul>
+          ${relChipsHtml}
           ${
             npc.services?.length
               ? `<div style="margin-top:10px;"><div class="cond-lbl" style="margin-bottom:5px;">Services &amp; Highlights</div><div class="fx-list">${npc.services.map((s) => `<div class="fx-row">${highlightNumbersHtml(s)}</div>`).join("")}</div></div>`
@@ -2260,6 +2477,9 @@
     }
 
     const getParts = [];
+    if (benchNames.length) {
+      getParts.push(`<span>Craft at <strong>${esc(benchNames.join(" / "))}</strong> (see recipe below)</span>`);
+    }
     if (item.buy) {
       const npcChips = (item.buy.npcs?.length ? item.buy.npcs : ["NPC Vendor"])
         .map((n) =>
@@ -2300,7 +2520,6 @@
       getParts.push(`<span class="ov-inline-chip sh">✦ Shimmer from ${shimIn}</span>`);
     }
     if (item.src?.length) getParts.push(`<span>${highlightNumbersHtml(item.src.join(" · "))}</span>`);
-    if (!getParts.length && benchNames.length) getParts.push("<span>Craft only (see recipe below)</span>");
 
     const useParts = [];
     const benchList = stationRecipes.get(item.name) || [];
@@ -2814,12 +3033,11 @@
   }
 
   function initFilterPills() {
-    el.catFilters.innerHTML = CATEGORIES.map(
-      ([key, label]) => `<button type="button" role="tab" aria-selected="${key === state.cat}" class="cat-pill ${key === state.cat ? "active" : ""}" data-cat="${key}">${label}</button>`
-    ).join("");
-    el.srcFilters.innerHTML = SOURCES.map(
-      ([key, label]) => `<button type="button" class="seg-btn ${key === state.src ? "active" : ""}" data-src="${key}">${label}</button>`
-    ).join("");
+    el.catFilters.innerHTML = CATEGORIES.map(([key, label]) => {
+      const btn = `<button type="button" role="tab" aria-selected="${key === state.cat}" class="cat-pill ${key === state.cat ? "active" : ""}" data-cat="${key}">${label}</button>`;
+      return key === "buffs" ? `${btn}<span class="cat-divider" aria-hidden="true"></span>` : btn;
+    }).join("");
+    renderSecondaryFilters();
   }
 
   function initWiki() {
@@ -2836,6 +3054,17 @@
 
     if (el.mobileQuickStrip) {
       el.mobileQuickStrip.addEventListener("click", (e) => {
+        if (e.target.closest("[data-mq-home]")) {
+          history.replaceState(null, "", location.pathname + location.search);
+          renderLanding();
+          return;
+        }
+        const refMod = e.target.closest("[data-ref-modifiers]");
+        if (refMod) { openModifiersPage({ pool: refMod.dataset.refModifiers || "all" }); return; }
+        const refMob = e.target.closest("[data-ref-mobility]");
+        if (refMob) { openMobilityPage({ tab: refMob.dataset.refMobility || "wings" }); return; }
+        const bmBtn = e.target.closest("[data-biome]");
+        if (bmBtn) { selectBiome(bmBtn.dataset.biome); return; }
         const bossBtn = e.target.closest("[data-boss]");
         if (bossBtn) { selectBoss(bossBtn.dataset.boss); return; }
         const openBtn = e.target.closest("[data-open]");
@@ -2849,6 +3078,7 @@
       searchTimer = setTimeout(() => {
         state.query = el.searchInput.value;
         if (state.view !== "wiki") TD.setView("wiki");
+        if (state.query.trim()) enterMobileListMode();
         applyFilters();
       }, 60);
     });
@@ -2864,15 +3094,25 @@
       const btn = e.target.closest("[data-cat]");
       if (!btn) return;
       state.cat = btn.dataset.cat;
+      state.subFilter = "all";
       for (const b of el.catFilters.querySelectorAll(".cat-pill")) {
         const on = b === btn;
         b.classList.toggle("active", on);
         b.setAttribute("aria-selected", String(on));
       }
+      renderSecondaryFilters();
+      enterMobileListMode();
       applyFilters();
     });
 
     el.srcFilters.addEventListener("click", (e) => {
+      const subBtn = e.target.closest("[data-subfilter]");
+      if (subBtn) {
+        state.subFilter = subBtn.dataset.subfilter;
+        for (const b of el.srcFilters.querySelectorAll(".seg-btn")) b.classList.toggle("active", b === subBtn);
+        applyFilters();
+        return;
+      }
       const btn = e.target.closest("[data-src]");
       if (!btn) return;
       state.src = btn.dataset.src;
@@ -2898,6 +3138,7 @@
       state.query = "";
       state.cat = "all";
       state.src = "any";
+      state.subFilter = "all";
       state.prog = "all";
       state.sort = "relevance";
       el.sortSelect.value = "relevance";
@@ -2917,10 +3158,22 @@
 
     el.detailBody.addEventListener("click", (e) => {
       if (e.target.closest("#landingSpotBtn")) { TD.openSpotlight(); return; }
+      if (e.target.closest("#mobileBrowseListBtn")) { enterMobileListMode(); return; }
       if (e.target.closest("#landingGridBtn")) { TD.setView("grid"); return; }
       if (e.target.closest("#landingGraphBtn")) { TD.setView("graph", { itemName: "Zenith" }); return; }
       if (e.target.closest("#landingModsBtn")) { openModifiersPage({ pool: "all" }); return; }
       if (e.target.closest("#landingMobBtn")) { openMobilityPage({ tab: "wings" }); return; }
+      const homeCatBtn = e.target.closest("[data-home-cat]");
+      if (homeCatBtn) {
+        state.cat = homeCatBtn.dataset.homeCat || "all";
+        state.subFilter = "all";
+        state.query = "";
+        el.searchInput.value = "";
+        initFilterPills();
+        enterMobileListMode();
+        applyFilters();
+        return;
+      }
       const refModBtn = e.target.closest("[data-ref-modifiers]");
       if (refModBtn) { openModifiersPage({ pool: refModBtn.dataset.refModifiers || "all" }); return; }
       const refMobBtn = e.target.closest("[data-ref-mobility]");
@@ -2950,7 +3203,9 @@
       }
       if (e.target.closest("#viewAllBossesBtn")) {
         state.cat = "bosses";
+        state.subFilter = "all";
         initFilterPills();
+        enterMobileListMode();
         applyFilters();
         return;
       }
@@ -3063,10 +3318,14 @@
         selectEntry(entry.kind, entry.data, { fromHistory: true });
       }
     });
+    if (el.mobileHomeBtn) {
+      el.mobileHomeBtn.addEventListener("click", () => {
+        history.replaceState(null, "", location.pathname + location.search);
+        renderLanding();
+      });
+    }
     el.mobileBackBtn.addEventListener("click", () => {
-      el.workspace.classList.remove("mobile-detail");
-      el.wikiView.classList.remove("mobile-detail-active");
-      if (TD.syncMobileSearchBar) TD.syncMobileSearchBar();
+      enterMobileListMode();
       if (
         location.hash.startsWith("#item=") ||
         location.hash.startsWith("#boss=") ||
@@ -3081,6 +3340,22 @@
       }
     });
     el.breadcrumbs.addEventListener("click", (e) => {
+      if (e.target.closest("[data-go-home]")) {
+        history.replaceState(null, "", location.pathname + location.search);
+        renderLanding();
+        return;
+      }
+      const jumpCat = e.target.closest("[data-jump-cat]");
+      if (jumpCat) {
+        state.cat = jumpCat.dataset.jumpCat;
+        state.subFilter = "all";
+        state.query = "";
+        el.searchInput.value = "";
+        initFilterPills();
+        enterMobileListMode();
+        applyFilters();
+        return;
+      }
       const btn = e.target.closest("[data-hist]");
       if (!btn) return;
       const idx = Number(btn.dataset.hist);

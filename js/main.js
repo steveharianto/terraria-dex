@@ -506,7 +506,7 @@
   }
 
   // Bootstrap
-  el.totalBadge.textContent = `${ITEMS.length.toLocaleString()} items · ${BOSSES.length} bosses`;
+  el.totalBadge.textContent = `${ITEMS.length.toLocaleString()} items · ${BOSSES.length} bosses · ${NPCS.length} NPCs`;
   initFilterPills();
   initGraph();
   initGrid();
