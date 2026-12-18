@@ -97,6 +97,23 @@
     }
   }
 
+  function syncDesktopFocus() {
+    if (!el.wikiView) return;
+    const isFocus = !state.desktopBrowseOpen;
+    el.wikiView.classList.toggle("desktop-focus", isFocus);
+    if (el.desktopBrowseBtn) {
+      el.desktopBrowseBtn.textContent = isFocus ? "☰ Browse" : "✕ Hide Browse";
+      el.desktopBrowseBtn.classList.toggle("active", !isFocus);
+      el.desktopBrowseBtn.setAttribute("aria-expanded", String(!isFocus));
+    }
+  }
+
+  function toggleDesktopBrowse() {
+    state.desktopBrowseOpen = !state.desktopBrowseOpen;
+    state.desktopBrowsePinned = state.desktopBrowseOpen;
+    syncDesktopFocus();
+  }
+
   function updateMobileFilterBadge() {
     if (!el.mobileFilterToggle) return;
     let activeCount = 0;
@@ -504,6 +521,8 @@
     el.wikiView.classList.remove("mobile-home-active");
     el.workspace.classList.add("mobile-detail");
     el.wikiView.classList.add("mobile-detail-active");
+    if (!state.desktopBrowsePinned) state.desktopBrowseOpen = false;
+    syncDesktopFocus();
     if (TD.syncMobileSearchBar) TD.syncMobileSearchBar();
     updateNavUi();
     if (kind === "boss") renderBossDetail(data);
@@ -580,6 +599,8 @@
     el.wikiView.classList.remove("mobile-home-active");
     el.workspace.classList.add("mobile-detail");
     el.wikiView.classList.add("mobile-detail-active");
+    if (!state.desktopBrowsePinned) state.desktopBrowseOpen = false;
+    syncDesktopFocus();
     if (TD.syncMobileSearchBar) TD.syncMobileSearchBar();
     updateNavUi();
     renderModifiersPage({ pool, q });
@@ -621,6 +642,8 @@
     el.wikiView.classList.remove("mobile-home-active");
     el.workspace.classList.add("mobile-detail");
     el.wikiView.classList.add("mobile-detail-active");
+    if (!state.desktopBrowsePinned) state.desktopBrowseOpen = false;
+    syncDesktopFocus();
     if (TD.syncMobileSearchBar) TD.syncMobileSearchBar();
     updateNavUi();
     renderMobilityPage({ tab, q });
@@ -733,6 +756,9 @@
   function renderLanding() {
     destroyEmbedGraph();
     state.selected = null;
+    state.desktopBrowsePinned = false;
+    state.desktopBrowseOpen = true;
+    syncDesktopFocus();
     el.workspace.classList.remove("mobile-detail");
     el.wikiView.classList.remove("mobile-detail-active");
     el.workspace.classList.add("mobile-home");
@@ -3107,7 +3133,12 @@
       searchTimer = setTimeout(() => {
         state.query = el.searchInput.value;
         if (state.view !== "wiki") TD.setView("wiki");
-        if (state.query.trim()) enterMobileListMode();
+        if (state.query.trim()) {
+          enterMobileListMode();
+          state.desktopBrowseOpen = true;
+          state.desktopBrowsePinned = true;
+          syncDesktopFocus();
+        }
         applyFilters();
       }, 60);
     });
@@ -3200,6 +3231,9 @@
         el.searchInput.value = "";
         initFilterPills();
         enterMobileListMode();
+        state.desktopBrowseOpen = true;
+        state.desktopBrowsePinned = true;
+        syncDesktopFocus();
         applyFilters();
         return;
       }
@@ -3235,6 +3269,9 @@
         state.subFilter = "all";
         initFilterPills();
         enterMobileListMode();
+        state.desktopBrowseOpen = true;
+        state.desktopBrowsePinned = true;
+        syncDesktopFocus();
         applyFilters();
         return;
       }
@@ -3349,6 +3386,9 @@
         selectEntry(entry.kind, entry.data, { fromHistory: true });
       }
     });
+    if (el.desktopBrowseBtn) {
+      el.desktopBrowseBtn.addEventListener("click", toggleDesktopBrowse);
+    }
     if (el.mobileHomeBtn) {
       el.mobileHomeBtn.addEventListener("click", () => {
         history.replaceState(null, "", location.pathname + location.search);
@@ -3384,6 +3424,9 @@
         el.searchInput.value = "";
         initFilterPills();
         enterMobileListMode();
+        state.desktopBrowseOpen = true;
+        state.desktopBrowsePinned = true;
+        syncDesktopFocus();
         applyFilters();
         return;
       }
@@ -3414,6 +3457,8 @@
     openMobilityPage,
     updateNavUi,
     updateKbFocus,
+    syncDesktopFocus,
+    toggleDesktopBrowse,
     renderLanding,
     renderBossDetail,
     renderNpcDetail,

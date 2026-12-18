@@ -401,6 +401,11 @@
         openSpotlight();
         return;
       }
+      if (e.key.toLowerCase() === "b" && !inInput && !spotState.open && state.view === "wiki" && !TD.isMobileViewport()) {
+        e.preventDefault();
+        if (TD.toggleDesktopBrowse) TD.toggleDesktopBrowse();
+        return;
+      }
 
       if (spotState.open) {
         if (e.key === "Escape") {

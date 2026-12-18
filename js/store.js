@@ -785,6 +785,8 @@
     usedFilter: "",
     stationFilter: "",
     stationShowAll: false,
+    desktopBrowseOpen: true,
+    desktopBrowsePinned: false,
     history: [],
     histIdx: -1,
     watchlist: loadJson("terrariadex_watchlist", (a) =>
@@ -839,6 +841,7 @@
     detailActions: $("detailActions"),
     backBtn: $("backBtn"),
     fwdBtn: $("fwdBtn"),
+    desktopBrowseBtn: $("desktopBrowseBtn"),
     mobileHomeBtn: $("mobileHomeBtn"),
     mobileBackBtn: $("mobileBackBtn"),
     breadcrumbs: $("breadcrumbs"),

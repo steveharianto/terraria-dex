@@ -42,7 +42,7 @@
           type="search"
           autocomplete="off"
           spellcheck="false"
-          placeholder="Search items, bosses, NPCs, @bench, #class..."
+          placeholder="Search items, bosses, @bench..."
           aria-label="Search Terraria items"
         >
         <button id="clearSearchBtn" class="icon-btn hidden" title="Clear search (Esc)" aria-label="Clear search">✕</button>
@@ -64,36 +64,48 @@
 
     <!-- View 1: Wiki Explorer -->
     <div id="wikiView" class="view-shell">
-      <section class="filter-bar t-panel-flat" id="filterBar" aria-label="Filters">
-        <div class="filter-top-row">
-          <div class="filter-row cat-row" id="catFilters" role="tablist" aria-label="Category filter"></div>
-          <button id="mobileFilterToggle" class="t-btn nav-btn mobile-only" type="button" aria-expanded="false">Filters</button>
+      <div class="detail-nav" id="detailNav">
+        <div class="nav-left">
+          <button id="desktopBrowseBtn" class="t-btn nav-btn desktop-only active" type="button" title="Toggle Browse Sidebar (B)" aria-expanded="true">✕ Hide Browse</button>
+          <button id="mobileHomeBtn" class="t-btn nav-btn mobile-only" type="button" title="Home Hub">⌂ Home</button>
+          <button id="mobileBackBtn" class="t-btn nav-btn mobile-only" type="button">← List</button>
+          <button id="backBtn" class="t-btn nav-btn" type="button" title="Back (Alt+Left)" disabled>←</button>
+          <button id="fwdBtn" class="t-btn nav-btn" type="button" title="Forward" disabled>→</button>
+          <nav id="breadcrumbs" class="breadcrumbs" aria-label="Recent items"></nav>
         </div>
-
-        <div class="filter-controls" id="filterControls">
-          <div class="seg-group" id="srcFilters" aria-label="Source filter"></div>
-
-          <div class="seg-group" id="progFilters" aria-label="Progression filter">
-            <button class="seg-btn active" data-prog="all" type="button">All</button>
-            <button class="seg-btn" data-prog="pre" type="button">Pre-HM</button>
-            <button class="seg-btn" data-prog="hm" type="button">Hardmode</button>
-          </div>
-
-          <label class="sort-wrap">
-            <span class="sort-lbl">Sort</span>
-            <select id="sortSelect" aria-label="Sort items">
-              <option value="relevance">Relevance</option>
-              <option value="damage">Damage ↓</option>
-              <option value="defense">Defense ↓</option>
-              <option value="rarity">Rarity ↓</option>
-              <option value="name">Name A–Z</option>
-            </select>
-          </label>
-        </div>
-      </section>
+        <div class="nav-right" id="detailActions"></div>
+      </div>
 
       <main class="workspace" id="workspace">
         <aside class="list-pane" id="listPane" aria-label="Item results">
+          <section class="filter-bar t-panel-flat" id="filterBar" aria-label="Filters">
+            <div class="filter-top-row">
+              <div class="filter-row cat-row" id="catFilters" role="tablist" aria-label="Category filter"></div>
+              <button id="mobileFilterToggle" class="t-btn nav-btn mobile-only" type="button" aria-expanded="false">Filters</button>
+            </div>
+
+            <div class="filter-controls" id="filterControls">
+              <div class="seg-group" id="srcFilters" aria-label="Source filter"></div>
+
+              <div class="seg-group" id="progFilters" aria-label="Progression filter">
+                <button class="seg-btn active" data-prog="all" type="button">All</button>
+                <button class="seg-btn" data-prog="pre" type="button">Pre-HM</button>
+                <button class="seg-btn" data-prog="hm" type="button">Hardmode</button>
+              </div>
+
+              <label class="sort-wrap">
+                <span class="sort-lbl">Sort</span>
+                <select id="sortSelect" aria-label="Sort items">
+                  <option value="relevance">Relevance</option>
+                  <option value="damage">Damage ↓</option>
+                  <option value="defense">Defense ↓</option>
+                  <option value="rarity">Rarity ↓</option>
+                  <option value="name">Name A–Z</option>
+                </select>
+              </label>
+            </div>
+          </section>
+
           <div class="list-meta">
             <span id="resultCount">Loading…</span>
             <button id="resetFiltersBtn" class="text-btn hidden" type="button">Reset filters</button>
@@ -103,17 +115,6 @@
         </aside>
 
         <section class="detail-pane" id="detailPane" aria-live="polite">
-          <div class="detail-nav" id="detailNav">
-            <div class="nav-left">
-              <button id="mobileHomeBtn" class="t-btn nav-btn mobile-only" type="button" title="Home Hub">⌂ Home</button>
-              <button id="mobileBackBtn" class="t-btn nav-btn mobile-only" type="button">← List</button>
-              <button id="backBtn" class="t-btn nav-btn" type="button" title="Back (Alt+Left)" disabled>←</button>
-              <button id="fwdBtn" class="t-btn nav-btn" type="button" title="Forward" disabled>→</button>
-              <nav id="breadcrumbs" class="breadcrumbs" aria-label="Recent items"></nav>
-            </div>
-            <div class="nav-right" id="detailActions"></div>
-          </div>
-
           <div id="detailBody" class="detail-body"></div>
         </section>
       </main>

@@ -547,9 +547,12 @@ a:hover {
   padding: 12px;
 }
 
-/* Mobile-only utility (declared after .t-btn / .icon-btn so it hides them on desktop) */
+/* Mobile-only & Desktop-only utilities (declared after .t-btn / .icon-btn) */
 .mobile-only {
   display: none;
+}
+.desktop-only {
+  display: inline-flex;
 }
 
 /* Disable hover tooltips on touch-only devices */
@@ -578,6 +581,9 @@ a:hover {
 
   .mobile-only {
     display: inline-flex;
+  }
+  .desktop-only {
+    display: none;
   }
 
   .brand-count,
