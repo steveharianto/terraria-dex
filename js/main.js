@@ -49,6 +49,7 @@
     selectEnemy,
     openModifiersPage,
     openMobilityPage,
+    openGuidePage,
     updateNavUi,
     updateKbFocus,
     renderLanding,
@@ -175,6 +176,18 @@
       const mq = h.match(/q=([^&]+)/);
       openMobilityPage({
         tab: mt ? safeDecode(mt[1]) : "wings",
+        q: mq ? safeDecode(mq[1]) : "",
+        skipHash: true,
+        fromHistory,
+      });
+      return;
+    }
+    const mg = h.match(/^#ref=(shimmer|housing|alchemy|mechanics)/);
+    if (mg) {
+      const mt = h.match(/tab=([^&]+)/);
+      const mq = h.match(/q=([^&]+)/);
+      openGuidePage(mg[1], {
+        tab: mt ? safeDecode(mt[1]) : "",
         q: mq ? safeDecode(mq[1]) : "",
         skipHash: true,
         fromHistory,

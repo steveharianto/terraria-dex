@@ -425,7 +425,14 @@
   // Selection, history & navigation bar
   function selectEntry(kind, nameOrObj, opts = {}) {
     if (kind === "ref") {
-      if (nameOrObj && nameOrObj.id === "mobility") {
+      if (nameOrObj && ["shimmer", "housing", "alchemy", "mechanics"].includes(nameOrObj.id)) {
+        openGuidePage(nameOrObj.id, {
+          tab: nameOrObj.tab || "",
+          q: nameOrObj.q || "",
+          skipHash: opts.skipHash,
+          fromHistory: opts.fromHistory,
+        });
+      } else if (nameOrObj && nameOrObj.id === "mobility") {
         openMobilityPage({
           tab: nameOrObj.tab || "wings",
           q: nameOrObj.q || "",
@@ -651,6 +658,51 @@
     if (TD.updatePageTitle) TD.updatePageTitle();
   }
 
+  function openGuidePage(guideId, opts = {}) {
+    const meta = (TD.GUIDE_META && TD.GUIDE_META[guideId]) || null;
+    if (!meta || !TD.renderPlayerGuide) return;
+    const data = { id: guideId, name: meta.title, tab: opts.tab || "", q: opts.q || "" };
+    state.selected = { kind: "ref", data };
+
+    if (!opts.fromHistory) {
+      const cur = state.history[state.histIdx];
+      if (!cur || cur.kind !== "ref" || cur.data.id !== guideId) {
+        state.history = state.history.slice(0, state.histIdx + 1);
+        state.history.push({ kind: "ref", data });
+        if (state.history.length > 40) state.history.shift();
+        state.histIdx = state.history.length - 1;
+      } else {
+        cur.data = data;
+      }
+    }
+
+    if (!opts.skipHash && state.view === "wiki") {
+      let nextHash = `#ref=${encodeURIComponent(guideId)}`;
+      if (opts.tab) nextHash += `&tab=${encodeURIComponent(opts.tab)}`;
+      if (opts.q) nextHash += `&q=${encodeURIComponent(opts.q)}`;
+      if (location.hash !== nextHash) {
+        if (TD.isMobileViewport() && !opts.fromHistory) {
+          history.pushState(null, "", nextHash);
+        } else {
+          history.replaceState(null, "", nextHash);
+        }
+      }
+    }
+
+    el.workspace.classList.remove("mobile-home");
+    el.wikiView.classList.remove("mobile-home-active");
+    el.workspace.classList.add("mobile-detail");
+    el.wikiView.classList.add("mobile-detail-active");
+    if (!state.desktopBrowsePinned) state.desktopBrowseOpen = false;
+    syncDesktopFocus();
+    if (TD.syncMobileSearchBar) TD.syncMobileSearchBar();
+    updateNavUi();
+    destroyEmbedGraph();
+    TD.renderPlayerGuide(guideId, opts);
+    syncSelectedRowClass();
+    if (TD.updatePageTitle) TD.updatePageTitle();
+  }
+
   function syncSelectedRowClass() {
     const selKind = state.selected ? state.selected.kind : "";
     const selName = state.selected ? state.selected.data.name : "";
@@ -681,7 +733,7 @@
     else if (sel.kind === "enemy") { secCat = "enemies"; secLabel = "Bestiary"; }
     else if (sel.kind === "biome") { secCat = "biomes"; secLabel = "Biomes"; }
     else if (sel.kind === "buff") { secCat = "buffs"; secLabel = "Buffs"; }
-    else if (sel.kind === "ref") { secCat = ""; secLabel = "Reference Guides"; }
+    else if (sel.kind === "ref") { secCat = ""; secLabel = "Guides"; }
     else {
       secCat = sel.data.cat || "all";
       secLabel = (CATEGORIES.find((c) => c[0] === secCat) || [, "Items"])[1];
@@ -693,10 +745,12 @@
     el.breadcrumbs.innerHTML = `<button type="button" class="crumb-home-btn" data-go-home="1">⌂ Home</button><span class="crumb-sep">›</span>${secHtml}<span class="crumb-sep">›</span><span class="crumb-btn current">${esc(sel.data.name)}</span>`;
 
     if (state.selected.kind === "ref") {
-      const refWikiUrl =
-        state.selected.data.id === "mobility"
-          ? "https://terraria.wiki.gg/wiki/Wings"
-          : "https://terraria.wiki.gg/wiki/Modifiers";
+      const gMeta = TD.GUIDE_META && TD.GUIDE_META[state.selected.data.id];
+      const refWikiUrl = gMeta
+        ? gMeta.wikiUrl
+        : state.selected.data.id === "mobility"
+        ? "https://terraria.wiki.gg/wiki/Wings"
+        : "https://terraria.wiki.gg/wiki/Modifiers";
       el.detailActions.innerHTML = `
         <button type="button" class="t-btn nav-btn" id="copyLinkBtn" title="Copy direct link">Link</button>
         <a class="t-btn nav-btn" href="${refWikiUrl}" target="_blank" rel="noopener noreferrer">Wiki ↗</a>
@@ -793,6 +847,22 @@
       .join("");
 
     const guidesHtml = `
+      <button type="button" class="home-guide-card" data-ref-guide="shimmer">
+        <div class="home-guide-title" style="color:var(--shimmer);">✦ Shimmer &amp; Upgrades</div>
+        <div class="home-guide-sub">253 transmuted items, 13 permanent upgrades &amp; swap loops</div>
+      </button>
+      <button type="button" class="home-guide-card" data-ref-guide="housing">
+        <div class="home-guide-title" style="color:var(--npc);">⌂ Housing &amp; Pylons</div>
+        <div class="home-guide-sub">Valid house rules, 75%–150% happiness &amp; 8-Pylon layout</div>
+      </button>
+      <button type="button" class="home-guide-card" data-ref-guide="alchemy">
+        <div class="home-guide-title" style="color:var(--buff);">⚗ Alchemy &amp; Herbs</div>
+        <div class="home-guide-sub">7 herb bloom triggers, Regrowth &amp; potion role cheat sheet</div>
+      </button>
+      <button type="button" class="home-guide-card" data-ref-guide="mechanics">
+        <div class="home-guide-title" style="color:var(--accent);">∑ Formulas &amp; Difficulty</div>
+        <div class="home-guide-sub">Expert/Master scaling, DR order, Luck &amp; 70% mining cap</div>
+      </button>
       <button type="button" class="home-guide-card" data-ref-modifiers="all">
         <div class="home-guide-title">⚒ Reforging &amp; Modifiers</div>
         <div class="home-guide-sub">All ${MODIFIERS.length} prefixes + Best-in-Slot picks per class</div>
@@ -1166,7 +1236,10 @@
 
       prefsHtml = `
         <div class="section">
-          <div class="section-head"><span class="section-title">Happiness &amp; Pylon Preferences</span></div>
+          <div class="section-head">
+            <span class="section-title">Happiness &amp; Pylon Preferences</span>
+            <button type="button" class="text-btn" data-ref-guide="housing" style="color:var(--npc);">Happiness Formula &amp; 8-Pylon Guide →</button>
+          </div>
           <div class="card">
             <div class="pref-grid">
               <div class="pref-box">
@@ -1924,7 +1997,10 @@
 
     const overviewHtml = `
       <div class="section">
-        <div class="section-head"><span class="section-title">Biome Overview &amp; Key Loot</span></div>
+        <div class="section-head">
+          <span class="section-title">Biome Overview &amp; Key Loot</span>
+          ${bm.name === "Aether (Shimmer)" ? '<button type="button" class="text-btn" data-ref-guide="shimmer" style="color:var(--shimmer);">Open Shimmer Encyclopedia →</button>' : ""}
+        </div>
         <div class="card overview-card">
           ${bm.notes ? `<p class="overview-lead">${highlightNumbersHtml(bm.notes)}</p>` : ""}
           ${overviewRows.length ? `<div class="overview-grid">${overviewRows.join("")}</div>` : ""}
@@ -2618,6 +2694,10 @@
     const bestModRow = bestMod
       ? `<div class="ov-row"><div class="ov-lbl">Best Reforge</div><div class="ov-val"><button type="button" class="ov-inline-chip reforge-chip" data-ref-modifiers="${esc(bestMod.pool)}"><span>⚒ ${esc(bestMod.best)}</span></button><span style="color:var(--muted);font-size:12px;">Alt: ${esc(bestMod.alt)}${bestMod.note ? ` · ${esc(bestMod.note)}` : ""}</span></div></div>`
       : "";
+    const herbSet = new Set(["Daybloom", "Moonglow", "Blinkroot", "Deathweed", "Waterleaf", "Fireblossom", "Shiverthorn", "Alchemy Table", "Staff of Regrowth", "Axe of Regrowth"]);
+    const guideLinkRow = herbSet.has(item.name)
+      ? `<div class="ov-row"><div class="ov-lbl">Player Guide</div><div class="ov-val"><button type="button" class="ov-inline-chip" style="color:var(--buff);border-color:rgba(134,239,172,0.45);" data-ref-guide="alchemy"><span>⚗ Alchemy &amp; Herb Farming Guide →</span></button></div></div>`
+      : "";
     const qfRow = item.qf
       ? `<div class="ov-row"><div class="ov-lbl">Catch Location</div><div class="ov-val"><span><strong>${esc(item.qf.biome)}</strong> · ${esc(item.qf.depth)} · ${esc(item.qf.liquid)}</span>${item.hm ? '<span class="tag-badge hm">Hardmode</span>' : '<span class="tag-badge">Pre-HM</span>'}</div></div>`
       : "";
@@ -2659,6 +2739,7 @@
           <div class="ov-row"><div class="ov-lbl">Crafting Bench</div><div class="ov-val">${benchValHtml}</div></div>
           <div class="ov-row"><div class="ov-lbl">How to Get</div><div class="ov-val">${getParts.join("")}</div></div>
           ${qfRow}
+          ${guideLinkRow}
           ${mobRow}
           ${bestModRow}
           ${useParts.length ? `<div class="ov-row"><div class="ov-lbl">Primary Use</div><div class="ov-val">${useParts.join("")}</div></div>` : ""}
@@ -3288,6 +3369,8 @@
       if (refModBtn) { openModifiersPage({ pool: refModBtn.dataset.refModifiers || "all" }); return; }
       const refMobBtn = e.target.closest("[data-ref-mobility]");
       if (refMobBtn) { openMobilityPage({ tab: refMobBtn.dataset.refMobility || "wings" }); return; }
+      const refGuideBtn = e.target.closest("[data-ref-guide]");
+      if (refGuideBtn) { openGuidePage(refGuideBtn.dataset.refGuide); return; }
       if (e.target.closest("#embedCollapseBtn") && activeEmbedGraph) {
         activeEmbedGraph.collapseAll();
         return;
@@ -3502,6 +3585,7 @@
     selectEnemy,
     openModifiersPage,
     openMobilityPage,
+    openGuidePage,
     updateNavUi,
     updateKbFocus,
     syncDesktopFocus,

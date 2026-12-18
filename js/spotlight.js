@@ -26,6 +26,7 @@
     queryItemsAndBosses,
     searchModifiers,
     searchMobility,
+    searchGuides,
     esc,
     spriteHtml,
     rarityClass,
@@ -109,11 +110,15 @@
     let totalMatches = 0;
     if (!raw.trim()) {
       const guides = [
-        { kind: "ref", data: { id: "modifiers", name: "Modifiers & Reforging Table", pool: "all", q: "" }, score: 10 },
-        { kind: "ref", data: { id: "mobility", name: "Wings, Hooks & Mounts Comparison", tab: "wings", q: "" }, score: 9 },
+        { kind: "ref", data: { id: "shimmer", name: "Shimmer Encyclopedia & Permanent Upgrades", icon: "✦", color: "var(--shimmer)", sub: "253 transmuted items, 13 permanent upgrades & swap loops" }, score: 12 },
+        { kind: "ref", data: { id: "housing", name: "Housing, Happiness & Pylons", icon: "⌂", color: "var(--npc)", sub: "House rules, 75%–150% happiness formula & 8-Pylon layout" }, score: 11 },
+        { kind: "ref", data: { id: "alchemy", name: "Alchemy, Herbs & Potion Farming", icon: "⚗", color: "var(--buff)", sub: "7 herb bloom triggers, Regrowth & potion role loadouts" }, score: 10 },
+        { kind: "ref", data: { id: "mechanics", name: "Core Formulas & Difficulty Modes", icon: "∑", color: "var(--accent)", sub: "Classic/Expert/Master/Journey, DR order, Luck & caps" }, score: 9 },
+        { kind: "ref", data: { id: "modifiers", name: "Modifiers & Reforging Table", pool: "all", q: "" }, score: 8 },
+        { kind: "ref", data: { id: "mobility", name: "Wings, Hooks & Mounts Comparison", tab: "wings", q: "" }, score: 7 },
       ];
       const fishHub = biomeByName.get("Fishing & Crates");
-      if (fishHub) guides.push({ kind: "biome", data: fishHub, score: 8 });
+      if (fishHub) guides.push({ kind: "biome", data: fishHub, score: 6 });
       const topItems = ICONIC_ITEMS.slice(0, 6)
         .map((n) => byName.get(n))
         .filter(Boolean)
@@ -130,6 +135,8 @@
       if (modHits.length) results.push(...modHits);
       const mobHits = searchMobility ? searchMobility(raw) : [];
       if (mobHits.length) results.push(...mobHits);
+      const guideHits = searchGuides ? searchGuides(raw) : [];
+      if (guideHits.length) results.push(...guideHits);
       results.sort((a, b) => {
         if (b.score !== a.score) return b.score - a.score;
         if (a.kind !== b.kind) return a.kind === "boss" ? -1 : 1;
@@ -165,6 +172,23 @@
         const active = isAct ? " active" : "";
         if (entry.kind === "ref") {
           const r = entry.data;
+          if (["shimmer", "housing", "alchemy", "mechanics"].includes(r.id)) {
+            return `
+              <button type="button" role="option" aria-selected="${isAct}" class="spot-row${active}" data-sidx="${i}">
+                <span class="sprite-box" style="color:${esc(r.color || "var(--accent)")};font-size:16px;">${esc(r.icon || "✦")}</span>
+                <span class="row-main">
+                  <div class="spot-row-head">
+                    <span class="row-title" style="display:flex;align-items:center;gap:6px;color:${esc(r.color || "var(--accent)")};">
+                      <span>${esc(r.name)}</span>
+                      <span class="mod-pool-pill">GUIDE</span>
+                    </span>
+                    <span class="stat-chip">Reference</span>
+                  </div>
+                  <div class="spot-row-line">${esc(r.sub || "")}</div>
+                </span>
+              </button>
+            `;
+          }
           if (r.id === "mobility") {
             return `
               <button type="button" role="option" aria-selected="${isAct}" class="spot-row${active}" data-sidx="${i}">
@@ -359,6 +383,20 @@
 
     if (entry.kind === "ref") {
       const r = entry.data;
+      if (["shimmer", "housing", "alchemy", "mechanics"].includes(r.id)) {
+        el.spotPreview.innerHTML = `
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div class="hero-sprite" style="width:48px;height:48px;font-size:22px;color:${esc(r.color || "var(--accent)")};">${esc(r.icon || "✦")}</div>
+            <div>
+              <div style="font-size:16px;font-weight:800;color:${esc(r.color || "var(--accent)")};text-shadow:var(--outline);">${esc(r.name)}</div>
+              <div style="font-size:12px;color:var(--muted);">Player Reference Guide</div>
+            </div>
+          </div>
+          <div style="font-size:13px;color:var(--muted);">${esc(r.sub || "")}</div>
+          <button type="button" class="t-btn active" data-sopen="1" style="justify-content:center;">Open Full Guide (Enter)</button>
+        `;
+        return;
+      }
       if (r.id === "mobility") {
         el.spotPreview.innerHTML = `
           <div style="display:flex;align-items:center;gap:10px;">
@@ -614,7 +652,9 @@
     }
     if (entry.kind === "ref") {
       TD.setView("wiki", { skipHash: true });
-      if (entry.data.id === "mobility") {
+      if (["shimmer", "housing", "alchemy", "mechanics"].includes(entry.data.id)) {
+        TD.openGuidePage(entry.data.id, { tab: entry.data.tab || "", q: entry.data.q || "" });
+      } else if (entry.data.id === "mobility") {
         TD.openMobilityPage({ tab: entry.data.tab || "wings", q: entry.data.q || "" });
       } else {
         TD.openModifiersPage({ pool: entry.data.pool || "all", q: entry.data.q || "" });

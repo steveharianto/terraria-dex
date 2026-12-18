@@ -749,6 +749,44 @@
   border-color: rgba(192, 132, 252, 0.45);
 }
 
+/* Player Guides: Ladders, Swap Loops & Formula Cards */
+.guide-ladder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.guide-arrow {
+  color: var(--muted);
+  font-weight: 800;
+  font-size: 13px;
+}
+.guide-loop-grid,
+.guide-formula-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 10px;
+}
+.guide-formula-card {
+  background: rgba(15, 21, 52, 0.72);
+  border: 1.5px solid var(--border);
+  border-radius: 7px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.guide-formula-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--gold);
+}
+.guide-formula-body {
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: var(--text);
+}
+
 .hero-stats {
   display: flex;
   flex-wrap: wrap;

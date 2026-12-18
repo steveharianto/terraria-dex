@@ -157,6 +157,7 @@
   const MOBILITY = DATA.mobility || { wings: [], hooks: [], mounts: [] };
   const ARMOR_SETS = DATA.armorSets || {};
   const ANY_GROUPS = DATA.anyGroups || {};
+  const GUIDES = DATA.guides || {};
 
   // O(1) lookup maps
   const byName = new Map();
@@ -1354,6 +1355,60 @@
     return hits;
   }
 
+  function searchGuides(rawQuery) {
+    const q = (rawQuery || "").trim().toLowerCase();
+    if (!q || q.startsWith("!") || q.startsWith("$") || q.startsWith("~") || q.startsWith("@") || q.startsWith("#")) {
+      return [];
+    }
+    const GUIDE_DEFS = [
+      {
+        id: "shimmer",
+        name: "Shimmer Encyclopedia & Permanent Upgrades",
+        sub: "All 253 Shimmer transmutations, 13 permanent upgrades, ore ladder & swap loops",
+        icon: "✦",
+        color: "var(--shimmer)",
+        keywords: ["shimmer", "aether", "transmut", "decraft", "permanent", "vital crystal", "aegis fruit", "ambrosia", "galaxy pearl", "gummy worm", "arcane crystal", "terraformer", "rod of harmony", "coin luck"],
+      },
+      {
+        id: "housing",
+        name: "Housing, Happiness & Pylons",
+        sub: "House dimensions, evil biome limits, 75%–150% happiness math & 8-Pylon layout",
+        icon: "⌂",
+        color: "var(--npc)",
+        keywords: ["housing", "house", "pylon", "happiness", "crowding", "solitude", "town", "npc happiness", "valid house"],
+      },
+      {
+        id: "alchemy",
+        name: "Alchemy, Herbs & Potion Farming",
+        sub: "All 7 herb bloom triggers, Regrowth harvesting, Alchemy Table & role loadouts",
+        icon: "⚗",
+        color: "var(--buff)",
+        keywords: ["alchemy", "herb", "bloom", "planter", "potion guide", "potions", "farming", "regrowth", "daybloom", "moonglow", "blinkroot", "deathweed", "waterleaf", "fireblossom", "shiverthorn"],
+      },
+      {
+        id: "mechanics",
+        name: "Core Formulas & Difficulty Modes",
+        sub: "Classic / Expert / Master / Journey, Defense & DR order, Luck, Armor Pen & caps",
+        icon: "∑",
+        color: "var(--accent)",
+        keywords: ["formula", "formulas", "mechanic", "mechanics", "difficulty", "classic", "expert", "master", "journey", "luck", "damage reduction", "defense", "armor penetration", "mining speed", "spawn rate", "fall damage", "aggro"],
+      },
+    ];
+    const hits = [];
+    for (const g of GUIDE_DEFS) {
+      let best = 0;
+      const lowName = g.name.toLowerCase();
+      if (lowName === q) best = 980;
+      else if (g.keywords.some((k) => k === q)) best = 965;
+      else if (g.keywords.some((k) => k.startsWith(q) || (q.length >= 4 && k.includes(q)) || (q.length >= 4 && q.includes(k)))) best = 760;
+      else if (lowName.includes(q)) best = 690;
+      if (best > 0) {
+        hits.push({ kind: "ref", data: { id: g.id, name: g.name, sub: g.sub, icon: g.icon, color: g.color }, score: best });
+      }
+    }
+    return hits;
+  }
+
   window.TerrariaDex = {
     // Constants & datasets
     CATEGORIES,
@@ -1376,6 +1431,7 @@
     MOBILITY,
     ARMOR_SETS,
     ANY_GROUPS,
+    GUIDES,
     // Indexes
     byName,
     byNameLower,
@@ -1446,5 +1502,6 @@
     getBestModifierForItem,
     searchModifiers,
     searchMobility,
+    searchGuides,
   };
 })();
