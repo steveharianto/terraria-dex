@@ -182,7 +182,7 @@
       });
       return;
     }
-    const mg = h.match(/^#ref=(shimmer|housing|alchemy|mechanics)/);
+    const mg = h.match(/^#ref=(shimmer|housing|alchemy|fishing|mechanics)/);
     if (mg) {
       const mt = h.match(/tab=([^&]+)/);
       const mq = h.match(/q=([^&]+)/);
@@ -296,6 +296,18 @@
         saveWatchlist();
         renderWatchlist();
         updateNavUi();
+        return;
+      }
+      const refPin = e.target.closest("[data-ref-open]");
+      if (refPin) {
+        setView("wiki", { skipHash: true });
+        const rid = refPin.dataset.refOpen;
+        if (rid === "modifiers") openModifiersPage({ pool: "all" });
+        else if (rid === "mobility") openMobilityPage({ tab: "wings" });
+        else openGuidePage(rid);
+        el.watchlistDrawer.classList.add("hidden");
+        el.watchlistBtn.setAttribute("aria-expanded", "false");
+        TD.syncDrawerBackdrop();
         return;
       }
       const bossBtn = e.target.closest("[data-boss]");

@@ -109,6 +109,67 @@
     "Moon Lord",
   ];
 
+  const REFERENCE_PAGES = [
+    {
+      id: "shimmer",
+      name: "Shimmer Encyclopedia & Permanent Upgrades",
+      short: "Shimmer & Upgrades",
+      icon: "✦",
+      color: "var(--shimmer)",
+      sub: "306 transmutations, 13 permanent upgrades, ore ladder & swap loops",
+    },
+    {
+      id: "housing",
+      name: "Housing, Happiness & Pylons",
+      short: "Housing & Pylons",
+      icon: "⌂",
+      color: "var(--npc)",
+      sub: "House limits, evil score, 75%–150% happiness formula & 8-Pylon setup",
+    },
+    {
+      id: "alchemy",
+      name: "Alchemy, Herbs & Potion Farming",
+      short: "Alchemy & Herbs",
+      icon: "⚗",
+      color: "var(--buff)",
+      sub: "7 herb bloom triggers, Regrowth harvesting & potion loadouts",
+    },
+    {
+      id: "fishing",
+      name: "Fishing & Crates",
+      short: "Fishing & Crates",
+      icon: "🎣",
+      color: "var(--biome)",
+      sub: "Fishing Power formula, 26 crates (13 pairs), Angler milestones & 41 quest fish",
+    },
+    {
+      id: "modifiers",
+      name: "Modifiers & Reforging",
+      short: "Modifiers & Reforging",
+      icon: "⚒",
+      color: "var(--gold)",
+      sub: "All 83 weapon, tool & accessory prefixes + Best-in-Slot by class",
+      pool: "all",
+    },
+    {
+      id: "mobility",
+      name: "Wings, Hooks & Mounts",
+      short: "Wings, Hooks & Mounts",
+      icon: "✦",
+      color: "var(--accent)",
+      sub: "Sortable comparison of flight time, height, speed, hover & hook reach",
+      tab: "wings",
+    },
+    {
+      id: "mechanics",
+      name: "Core Formulas & Difficulty Modes",
+      short: "Formulas & Difficulty",
+      icon: "∑",
+      color: "var(--accent)",
+      sub: "Classic / Expert / Master / Journey, Defense & DR order, Luck & caps",
+    },
+  ];
+
   const BANDS = [
     { id: 0, label: "Start", rule: "r ≤ 1", bosses: ["King Slime"] },
     { id: 1, label: "Early · Post-EoC/Evil", rule: "r 2", bosses: ["Eye of Cthulhu", "Eater of Worlds", "Brain of Cthulhu", "Dark Mage"] },
@@ -1141,8 +1202,20 @@
       return { parsed, results };
     }
 
+    if (cat === "guides") {
+      const q = parsed.text;
+      for (const r of REFERENCE_PAGES) {
+        const hay = `${r.name} ${r.short} ${r.sub}`.toLowerCase();
+        if (!q || hay.includes(q)) {
+          results.push({ kind: "ref", data: r, score: q && r.name.toLowerCase().includes(q) ? 800 : 500 });
+        }
+      }
+      return { parsed, results };
+    }
+
     if (cat === "biomes") {
       for (const bm of BIOMES) {
+        if (bm.isFishingHub) continue;
         if (prog === "pre" && bm.hm) continue;
         if (prog === "hm" && !bm.hm) continue;
         if (!matchesSubFilter("biomes", bm, subFilter)) continue;
@@ -1364,7 +1437,7 @@
       {
         id: "shimmer",
         name: "Shimmer Encyclopedia & Permanent Upgrades",
-        sub: "All 253 Shimmer transmutations, 13 permanent upgrades, ore ladder & swap loops",
+        sub: "306 Shimmer transmutations, 13 permanent upgrades, ore ladder & swap loops",
         icon: "✦",
         color: "var(--shimmer)",
         keywords: ["shimmer", "aether", "transmut", "decraft", "permanent", "vital crystal", "aegis fruit", "ambrosia", "galaxy pearl", "gummy worm", "arcane crystal", "terraformer", "rod of harmony", "coin luck"],
@@ -1384,6 +1457,14 @@
         icon: "⚗",
         color: "var(--buff)",
         keywords: ["alchemy", "herb", "bloom", "planter", "potion guide", "potions", "farming", "regrowth", "daybloom", "moonglow", "blinkroot", "deathweed", "waterleaf", "fireblossom", "shiverthorn"],
+      },
+      {
+        id: "fishing",
+        name: "Fishing & Crates",
+        sub: "Fishing Power formula, 26 crates (13 pairs), Angler milestones & 41 quest fish",
+        icon: "🎣",
+        color: "var(--biome)",
+        keywords: ["fishing", "crate", "crates", "angler", "quest fish", "bait", "bobber", "fishing power"],
       },
       {
         id: "mechanics",
@@ -1414,6 +1495,7 @@
     CATEGORIES,
     SOURCES,
     SECTION_SUBFILTERS,
+    REFERENCE_PAGES,
     ICONIC_ITEMS,
     KEY_BOSSES,
     BANDS,

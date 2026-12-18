@@ -9,6 +9,7 @@
     CATEGORIES,
     SOURCES,
     SECTION_SUBFILTERS,
+    REFERENCE_PAGES = [],
     ICONIC_ITEMS,
     KEY_BOSSES,
     ITEMS,
@@ -154,6 +155,9 @@
   }
 
   function renderSecondaryFilters() {
+    const fc = document.getElementById("filterControls");
+    if (fc) fc.classList.toggle("hidden", state.cat === "guides");
+    if (state.cat === "guides") return;
     const subs = SECTION_SUBFILTERS[state.cat];
     if (subs) {
       el.srcFilters.innerHTML = subs
@@ -202,6 +206,7 @@
     });
 
     if (
+      state.cat === "guides" ||
       parsed.bossOnly ||
       state.cat === "bosses" ||
       parsed.npcOnly ||
@@ -212,11 +217,13 @@
       state.cat === "biomes" ||
       state.cat === "buffs"
     ) {
-      results.sort((a, b) => {
-        if (state.sort === "name") return a.data.name.localeCompare(b.data.name);
-        if (parsed.text && b.score !== a.score) return b.score - a.score;
-        return a.data.order - b.data.order;
-      });
+      if (state.cat !== "guides") {
+        results.sort((a, b) => {
+          if (state.sort === "name") return a.data.name.localeCompare(b.data.name);
+          if (parsed.text && b.score !== a.score) return b.score - a.score;
+          return a.data.order - b.data.order;
+        });
+      }
     } else {
       const sortMode = state.sort;
       const isDefaultEmpty = sortMode === "relevance" && !parsed.text;
@@ -265,7 +272,10 @@
     const isEnemy = state.cat === "enemies";
     const isBiome = state.cat === "biomes";
     const isBuff = state.cat === "buffs";
-    const unit = isBoss
+    const isGuide = state.cat === "guides";
+    const unit = isGuide
+      ? (total === 1 ? "guide" : "guides")
+      : isBoss
       ? (total === 1 ? "boss" : "bosses")
       : isNpc
       ? (total === 1 ? "NPC" : "NPCs")
@@ -313,7 +323,19 @@
       if (isSel) btn.classList.add("selected");
       if (i === state.kbIndex) btn.classList.add("kb-focus");
 
-      if (entry.kind === "boss") {
+      if (entry.kind === "ref") {
+        const r = entry.data;
+        btn.innerHTML = `
+          <span class="sprite-box" style="color:${esc(r.color || "var(--accent)")};font-size:17px;">${esc(r.icon || "✦")}</span>
+          <span class="row-main">
+            <div class="row-title" style="display:flex;align-items:center;gap:6px;color:${esc(r.color || "var(--accent)")};">
+              <span>${esc(r.short || r.name)}</span>
+              <span class="mod-pool-pill">REF</span>
+            </div>
+            <div class="row-sub-text">${esc(r.sub || "")}</div>
+          </span>
+        `;
+      } else if (entry.kind === "boss") {
         const b = entry.data;
         const baseHp = b.hp ? `${b.hp.split(" / ")[0]} HP` : b.tier;
         btn.innerHTML = `
@@ -425,7 +447,7 @@
   // Selection, history & navigation bar
   function selectEntry(kind, nameOrObj, opts = {}) {
     if (kind === "ref") {
-      if (nameOrObj && ["shimmer", "housing", "alchemy", "mechanics"].includes(nameOrObj.id)) {
+      if (nameOrObj && ["shimmer", "housing", "alchemy", "fishing", "mechanics"].includes(nameOrObj.id)) {
         openGuidePage(nameOrObj.id, {
           tab: nameOrObj.tab || "",
           q: nameOrObj.q || "",
@@ -564,6 +586,11 @@
   }
 
   function selectBiome(nameOrBiome, opts = {}) {
+    const nm = typeof nameOrBiome === "string" ? nameOrBiome : nameOrBiome?.name;
+    if (nm === "Fishing & Crates") {
+      openGuidePage("fishing", opts);
+      return;
+    }
     selectEntry("biome", nameOrBiome, opts);
   }
 
@@ -660,7 +687,7 @@
 
   function openGuidePage(guideId, opts = {}) {
     const meta = (TD.GUIDE_META && TD.GUIDE_META[guideId]) || null;
-    if (!meta || !TD.renderPlayerGuide) return;
+    if (!meta) return;
     const data = { id: guideId, name: meta.title, tab: opts.tab || "", q: opts.q || "" };
     state.selected = { kind: "ref", data };
 
@@ -698,7 +725,11 @@
     if (TD.syncMobileSearchBar) TD.syncMobileSearchBar();
     updateNavUi();
     destroyEmbedGraph();
-    TD.renderPlayerGuide(guideId, opts);
+    if (guideId === "fishing") {
+      renderFishingHub(biomeByName.get("Fishing & Crates") || { name: "Fishing & Crates", img: "Golden_Fishing_Rod.png" });
+    } else if (TD.renderPlayerGuide) {
+      TD.renderPlayerGuide(guideId, opts);
+    }
     syncSelectedRowClass();
     if (TD.updatePageTitle) TD.updatePageTitle();
   }
@@ -733,7 +764,7 @@
     else if (sel.kind === "enemy") { secCat = "enemies"; secLabel = "Bestiary"; }
     else if (sel.kind === "biome") { secCat = "biomes"; secLabel = "Biomes"; }
     else if (sel.kind === "buff") { secCat = "buffs"; secLabel = "Buffs"; }
-    else if (sel.kind === "ref") { secCat = ""; secLabel = "Guides"; }
+    else if (sel.kind === "ref") { secCat = "guides"; secLabel = "Reference"; }
     else {
       secCat = sel.data.cat || "all";
       secLabel = (CATEGORIES.find((c) => c[0] === secCat) || [, "Items"])[1];
@@ -751,7 +782,10 @@
         : state.selected.data.id === "mobility"
         ? "https://terraria.wiki.gg/wiki/Wings"
         : "https://terraria.wiki.gg/wiki/Modifiers";
+      const refPinKey = `ref:${state.selected.data.id || "modifiers"}`;
+      const refPinned = state.watchlist.includes(refPinKey);
       el.detailActions.innerHTML = `
+        <button type="button" class="t-btn nav-btn ${refPinned ? "active" : ""}" id="pinItemBtn">${refPinned ? "★ Pinned" : "☆ Pin"}</button>
         <button type="button" class="t-btn nav-btn" id="copyLinkBtn" title="Copy direct link">Link</button>
         <a class="t-btn nav-btn" href="${refWikiUrl}" target="_blank" rel="noopener noreferrer">Wiki ↗</a>
       `;
@@ -823,13 +857,12 @@
     if (TD.updatePageTitle) TD.updatePageTitle();
 
     const dirItems = [
-      { cat: "bosses", label: "Bosses", count: `${BOSSES.length} guides`, color: "var(--boss)", sprite: spriteHtml(bossByName.get("Eye of Cthulhu")) },
+      { cat: "bosses", label: "Bosses", count: `${BOSSES.length} bosses`, color: "var(--boss)", sprite: spriteHtml(bossByName.get("Eye of Cthulhu")) },
       { cat: "npcs", label: "Town NPCs", count: `${NPCS.length} NPCs`, color: "var(--npc)", sprite: spriteHtml(npcByName.get("Guide")) },
-      { cat: "events", label: "Events", count: `${EVENTS.length} events`, color: "var(--event)", sprite: spriteHtml(eventByName.get("Solar Eclipse")) },
       { cat: "enemies", label: "Bestiary", count: `${ENEMIES.length} entries`, color: "var(--enemy)", sprite: spriteHtml(enemyByName.get("Chaos Elemental")) },
+      { cat: "events", label: "Events", count: `${EVENTS.length} events`, color: "var(--event)", sprite: spriteHtml(eventByName.get("Solar Eclipse")) },
       { cat: "biomes", label: "Biomes", count: `${Math.max(0, BIOMES.length - 1)} biomes`, color: "var(--biome)", sprite: spriteHtml(biomeByName.get("Jungle")) },
       { cat: "buffs", label: "Buffs & Debuffs", count: `${BUFFS.length} effects`, color: "var(--buff)", sprite: spriteHtml(buffByName.get("Ichor")) },
-      { cat: "all", label: "All Items", count: `${ITEMS.length.toLocaleString()} items`, color: "var(--gold)", sprite: spriteHtml(byName.get("Zenith")) },
     ];
 
     const dirHtml = dirItems
@@ -846,140 +879,60 @@
       )
       .join("");
 
-    const guidesHtml = `
-      <button type="button" class="home-guide-card" data-ref-guide="shimmer">
-        <div class="home-guide-title" style="color:var(--shimmer);">✦ Shimmer &amp; Upgrades</div>
-        <div class="home-guide-sub">253 transmuted items, 13 permanent upgrades &amp; swap loops</div>
-      </button>
-      <button type="button" class="home-guide-card" data-ref-guide="housing">
-        <div class="home-guide-title" style="color:var(--npc);">⌂ Housing &amp; Pylons</div>
-        <div class="home-guide-sub">Valid house rules, 75%–150% happiness &amp; 8-Pylon layout</div>
-      </button>
-      <button type="button" class="home-guide-card" data-ref-guide="alchemy">
-        <div class="home-guide-title" style="color:var(--buff);">⚗ Alchemy &amp; Herbs</div>
-        <div class="home-guide-sub">7 herb bloom triggers, Regrowth &amp; potion role cheat sheet</div>
-      </button>
-      <button type="button" class="home-guide-card" data-ref-guide="mechanics">
-        <div class="home-guide-title" style="color:var(--accent);">∑ Formulas &amp; Difficulty</div>
-        <div class="home-guide-sub">Expert/Master scaling, DR order, Luck &amp; 70% mining cap</div>
-      </button>
-      <button type="button" class="home-guide-card" data-ref-modifiers="all">
-        <div class="home-guide-title">⚒ Reforging &amp; Modifiers</div>
-        <div class="home-guide-sub">All ${MODIFIERS.length} prefixes + Best-in-Slot picks per class</div>
-      </button>
-      <button type="button" class="home-guide-card" data-ref-mobility="wings">
-        <div class="home-guide-title" style="color:var(--accent);">✦ Wings, Hooks &amp; Mounts</div>
-        <div class="home-guide-sub">Sortable flight time, height, speed, reach &amp; hover table</div>
-      </button>
-      <button type="button" class="home-guide-card" data-biome="Fishing & Crates">
-        <div class="home-guide-title" style="color:var(--biome);">🎣 Fishing &amp; Crates</div>
-        <div class="home-guide-sub">Fishing Power formula, 26 crates &amp; ${questFishList.length} quest fish</div>
-      </button>
-      <button type="button" class="home-guide-card" id="landingGridBtn">
-        <div class="home-guide-title" style="color:var(--green);">◈ Progression Grid</div>
-        <div class="home-guide-sub">Best weapons, armor &amp; accessories by stage × class</div>
-      </button>
-      <button type="button" class="home-guide-card" id="landingGraphBtn">
-        <div class="home-guide-title" style="color:var(--shimmer);">⑂ Crafting Graph</div>
-        <div class="home-guide-sub">Interactive recipe tree explorer (Zenith, Terraspark…)</div>
-      </button>
-    `;
-
-    const pathsHtml = `
-      <div class="home-path-card">
-        <div class="home-path-step">1 · First Night &amp; Start</div>
-        <div class="home-path-chips">
-          <button type="button" class="ov-inline-chip" data-open="Work Bench">Work Bench</button>
-          <button type="button" class="ov-inline-chip" data-biome="Forest" style="color:var(--biome);">Forest</button>
-          <button type="button" class="ov-inline-chip" data-npc="Guide" style="color:var(--npc);">Guide</button>
-          <button type="button" class="ov-inline-chip" data-boss="King Slime" style="color:var(--boss);">King Slime</button>
-          <button type="button" class="ov-inline-chip" data-boss="Eye of Cthulhu" style="color:var(--boss);">Eye of Cthulhu</button>
-        </div>
-      </div>
-      <div class="home-path-card">
-        <div class="home-path-step">2 · Pre-Hardmode Goals</div>
-        <div class="home-path-chips">
-          <button type="button" class="ov-inline-chip" data-open="Night's Edge">Night's Edge</button>
-          <button type="button" class="ov-inline-chip" data-open="Terraspark Boots">Terraspark Boots</button>
-          <button type="button" class="ov-inline-chip" data-npc="Goblin Tinkerer" style="color:var(--npc);">Goblin Tinkerer</button>
-          <button type="button" class="ov-inline-chip" data-boss="Skeletron" style="color:var(--boss);">Skeletron</button>
-          <button type="button" class="ov-inline-chip" data-boss="Wall of Flesh" style="color:var(--boss);">Wall of Flesh</button>
-        </div>
-      </div>
-      <div class="home-path-card">
-        <div class="home-path-step">3 · Hardmode Core</div>
-        <div class="home-path-chips">
-          <button type="button" class="ov-inline-chip" data-ref-mobility="wings" style="color:var(--accent);">Wings Table</button>
-          <button type="button" class="ov-inline-chip" data-buff="Ichor" style="color:var(--debuff);">Ichor</button>
-          <button type="button" class="ov-inline-chip" data-boss="The Twins" style="color:var(--boss);">Mech Bosses</button>
-          <button type="button" class="ov-inline-chip" data-boss="Plantera" style="color:var(--boss);">Plantera</button>
-          <button type="button" class="ov-inline-chip" data-event="Solar Eclipse" style="color:var(--event);">Solar Eclipse</button>
-        </div>
-      </div>
-      <div class="home-path-card">
-        <div class="home-path-step">4 · Endgame Trees</div>
-        <div class="home-path-chips">
-          <button type="button" class="ov-inline-chip" data-open="Terra Blade">Terra Blade</button>
-          <button type="button" class="ov-inline-chip" data-open="Ankh Shield">Ankh Shield</button>
-          <button type="button" class="ov-inline-chip" data-open="Shellphone">Shellphone</button>
-          <button type="button" class="ov-inline-chip" data-open="Zenith">Zenith</button>
-          <button type="button" class="ov-inline-chip" data-boss="Moon Lord" style="color:var(--boss);">Moon Lord</button>
-        </div>
-      </div>
-    `;
-
-    const bossHtml = KEY_BOSSES.map((name) => {
-      const b = bossByName.get(name);
-      if (!b) return "";
-      return `
-        <button type="button" class="quick-item" data-boss="${esc(b.name)}">
-          <span class="sprite-box">${spriteHtml(b)}</span>
-          <span class="row-main">
-            <div class="row-title">${esc(b.name)}</div>
-            <div class="row-sub"><span class="boss-pill">${esc(b.tier)}</span></div>
-          </span>
+    const refPages = REFERENCE_PAGES.length ? REFERENCE_PAGES : [];
+    const guidesHtml = refPages
+      .map(
+        (r) => `
+        <button type="button" class="home-guide-card" data-ref-switch="${esc(r.id)}">
+          <div class="home-guide-title" style="color:${esc(r.color)};">${esc(r.icon)} ${esc(r.short)}</div>
+          <div class="home-guide-sub">${esc(r.sub)}</div>
         </button>
-      `;
-    }).join("");
+      `
+      )
+      .join("");
+
+    const itemCatDefs = CATEGORIES.filter(
+      ([k]) => !["bosses", "npcs", "events", "enemies", "biomes", "buffs"].includes(k)
+    );
+    const itemCatsHtml = itemCatDefs
+      .map(
+        ([k, lbl]) =>
+          `<button type="button" class="ov-inline-chip" data-home-cat="${esc(k)}">${k === "all" ? `All Items (${ITEMS.length.toLocaleString()})` : esc(lbl)}</button>`
+      )
+      .join("");
 
     el.detailBody.innerHTML = `
       <div class="home-hub">
         <div class="home-hero">
           <div class="home-hero-top">
             <div>
-              <div class="landing-title">TerrariaDex Quick Wiki</div>
+              <div class="landing-title">TerrariaDex Wiki Reference</div>
               <p class="landing-sub" style="margin-bottom:0;">
-                ${ITEMS.length.toLocaleString()} items · ${BOSSES.length} bosses · ${NPCS.length} NPCs · ${EVENTS.length} events · ${ENEMIES.length} bestiary · ${Math.max(0, BIOMES.length - 1)} biomes · ${BUFFS.length} buffs
+                ${ITEMS.length.toLocaleString()} items · ${BOSSES.length} bosses · ${NPCS.length} NPCs · ${EVENTS.length} events · ${ENEMIES.length} bestiary · ${Math.max(0, BIOMES.length - 1)} biomes · ${BUFFS.length} buffs · ${refPages.length} reference tables
               </p>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="t-btn active" id="landingSpotBtn">⌕ Spotlight (Ctrl+K)</button>
               <button type="button" class="t-btn mobile-only" id="mobileBrowseListBtn">Browse List →</button>
             </div>
           </div>
         </div>
 
         <div class="section" style="margin-bottom:0;">
-          <div class="section-head"><span class="section-title">Browse the Wiki</span></div>
+          <div class="section-head"><span class="section-title">Encyclopedia</span></div>
           <div class="home-dir-grid">${dirHtml}</div>
         </div>
 
         <div class="section" style="margin-bottom:0;">
-          <div class="section-head"><span class="section-title">Reference Tables &amp; Tools</span></div>
+          <div class="section-head">
+            <span class="section-title">Reference &amp; Systems</span>
+            <button type="button" class="text-btn" data-home-cat="guides">View in Sidebar →</button>
+          </div>
           <div class="home-guides-grid">${guidesHtml}</div>
         </div>
 
         <div class="section" style="margin-bottom:0;">
-          <div class="section-head"><span class="section-title">New or Returning? Follow Progression</span></div>
-          <div class="home-path-grid">${pathsHtml}</div>
-        </div>
-
-        <div class="section" style="margin-bottom:0;">
-          <div class="section-head">
-            <span class="section-title">Key Bosses (How to Spawn &amp; Drops)</span>
-            <button type="button" class="text-btn" id="viewAllBossesBtn">View all ${BOSSES.length} bosses →</button>
-          </div>
-          <div class="quick-grid">${bossHtml}</div>
+          <div class="section-head"><span class="section-title">Items &amp; Gear by Category</span></div>
+          <div class="home-cat-chips">${itemCatsHtml}</div>
         </div>
       </div>
     `;
@@ -1125,7 +1078,7 @@
       `;
     }
 
-    el.detailBody.innerHTML = heroHtml + partsHtml + spawnHtml + dropsHtml + progBarHtml;
+    el.detailBody.innerHTML = heroHtml + spawnHtml + partsHtml + dropsHtml + progBarHtml;
     el.detailBody.scrollTop = 0;
   }
 
@@ -1185,9 +1138,19 @@
           .join("")}</div>`
       : "";
 
+    const npcGuideBtn =
+      npc.name === "Goblin Tinkerer"
+        ? '<button type="button" class="text-btn" data-ref-modifiers="all" style="color:var(--gold);">⚒ Modifiers &amp; Reforging Table →</button>'
+        : npc.name === "Angler"
+        ? '<button type="button" class="text-btn" data-ref-guide="fishing" style="color:var(--biome);">🎣 Fishing &amp; Crates Guide →</button>'
+        : "";
+
     const unlockHtml = `
       <div class="section">
-        <div class="section-head"><span class="section-title">How to Unlock &amp; Role</span></div>
+        <div class="section-head">
+          <span class="section-title">How to Unlock &amp; Role</span>
+          ${npcGuideBtn}
+        </div>
         <div class="card overview-card">
           <p class="overview-lead">${esc(npc.role)}.</p>
           <ul class="spawn-list">${(npc.unlock || []).map((u) => `<li>${highlightNumbersHtml(u)}</li>`).join("")}</ul>
@@ -1318,42 +1281,7 @@
       `
       : "";
 
-    const reforgeCallout =
-      npc.name === "Goblin Tinkerer"
-        ? `
-          <button type="button" class="summon-callout reforge-callout" data-ref-modifiers="all">
-            <span class="summon-callout-left">
-              <span class="sprite-box" style="color:var(--gold);font-size:17px;">⚒</span>
-              <span class="row-main">
-                <div class="row-title" style="display:flex;align-items:center;gap:6px;color:var(--gold);">
-                  <span>Modifiers &amp; Reforging Table</span>
-                  <span class="mod-bis-tag">${MODIFIERS.length} PREFIXES</span>
-                </div>
-                <div class="row-sub-text">Compare all weapon, tool &amp; accessory modifiers + Best-in-Slot by class</div>
-              </span>
-            </span>
-            <span class="t-btn nav-btn">Open Table →</span>
-          </button>
-        `
-        : npc.name === "Angler"
-        ? `
-          <button type="button" class="summon-callout" style="background:linear-gradient(135deg, rgba(14, 165, 233, 0.22), var(--panel));border-color:var(--biome-bd);" data-biome="Fishing & Crates">
-            <span class="summon-callout-left">
-              <span class="sprite-box">${spriteHtml(byName.get("Golden Fishing Rod"), "Golden Fishing Rod")}</span>
-              <span class="row-main">
-                <div class="row-title" style="display:flex;align-items:center;gap:6px;color:var(--biome);">
-                  <span>Fishing &amp; Crates Guide</span>
-                  <span class="biome-pill">26 CRATES · ${questFishList.length} QUEST FISH</span>
-                </div>
-                <div class="row-sub-text">Fishing Power formula, Pre-HM vs Hardmode crate table &amp; Angler milestones</div>
-              </span>
-            </span>
-            <span class="t-btn nav-btn">Open Guide →</span>
-          </button>
-        `
-        : "";
-
-    el.detailBody.innerHTML = heroHtml + unlockHtml + reforgeCallout + prefsHtml + shopHtml + dropsHtml;
+    el.detailBody.innerHTML = heroHtml + unlockHtml + prefsHtml + shopHtml + dropsHtml;
     el.detailBody.scrollTop = 0;
 
     const shopFilterInput = document.getElementById("npcShopFilterInput");
@@ -1569,8 +1497,9 @@
           </div>
           <div class="hero-stats">
             <div class="hero-stat"><span class="hero-stat-lbl">Prefixes</span><span class="hero-stat-val">${MODIFIERS.length}</span></div>
-            <div class="hero-stat"><span class="hero-stat-lbl">Reforge Cost</span><span class="hero-stat-val def">⅓ of item value</span></div>
-            ${tinkerer ? `<button type="button" class="ov-inline-chip" data-npc="Goblin Tinkerer" style="align-self:center;"><span style="color:var(--npc);">Goblin Tinkerer Guide →</span></button>` : ""}
+            <div class="hero-stat"><span class="hero-stat-lbl">Reforge Cost</span><span class="hero-stat-val def">1/3 of item value (33%)</span></div>
+            <button type="button" class="ov-inline-chip" data-jump-sec="modTableSection" data-focus-id="modFilterInput" style="align-self:center;">Jump to All ${MODIFIERS.length} Prefixes ↓</button>
+            ${tinkerer ? `<button type="button" class="ov-inline-chip" data-npc="Goblin Tinkerer" style="align-self:center;"><span style="color:var(--npc);">Goblin Tinkerer →</span></button>` : ""}
           </div>
         </div>
       </div>
@@ -1579,7 +1508,7 @@
     const bisHtml = `
       <div class="section">
         <div class="section-head"><span class="section-title">Best-in-Slot Modifiers by Class</span></div>
-        <div class="mod-bis-grid">
+        <div class="mod-bis-grid bis-6">
           ${BEST_MODIFIERS.map(
             (b) => `
             <button type="button" class="mod-bis-card" data-mod-pool="${esc(b.pool)}">
@@ -1653,7 +1582,7 @@
       </div>
     `;
 
-    el.detailBody.innerHTML = heroHtml + bisHtml + tableHtml;
+    el.detailBody.innerHTML = (TD.renderRefSwitcherHtml ? TD.renderRefSwitcherHtml("modifiers") : "") + heroHtml + bisHtml + tableHtml;
     el.detailBody.scrollTop = 0;
 
     const poolTabs = document.getElementById("modPoolTabs");
@@ -1931,7 +1860,7 @@
       </div>
     `;
 
-    el.detailBody.innerHTML = heroHtml + factorsHtml + cratesHtml + milestonesHtml + qfishHtml;
+    el.detailBody.innerHTML = (TD.renderRefSwitcherHtml ? TD.renderRefSwitcherHtml("fishing") : "") + heroHtml + factorsHtml + cratesHtml + milestonesHtml + qfishHtml;
     el.detailBody.scrollTop = 0;
 
     const qfInput = document.getElementById("questFishFilterInput");
@@ -2191,7 +2120,7 @@
       </div>
     `;
 
-    const dropsHtml = isCritter && !drops.length
+    const dropsHtml = !drops.length
       ? ""
       : `
       <div class="section">
@@ -2411,7 +2340,7 @@
         </div>
       `;
 
-      el.detailBody.innerHTML = heroHtml + picksHtml + tableHtml;
+      el.detailBody.innerHTML = (TD.renderRefSwitcherHtml ? TD.renderRefSwitcherHtml("mobility") : "") + heroHtml + picksHtml + tableHtml;
 
       const tabsEl = document.getElementById("mobTabs");
       if (tabsEl) {
@@ -2733,8 +2662,7 @@
 
     const overviewGridHtml = `
       <div>
-        <p class="overview-lead">${highlightNumbersHtml(leadText)}</p>
-        <div class="overview-grid">
+        <div class="overview-grid" style="border-top:none;">
           <div class="ov-row"><div class="ov-lbl">What It Is</div><div class="ov-val">${esc(roleWithStat)}</div></div>
           <div class="ov-row"><div class="ov-lbl">Crafting Bench</div><div class="ov-val">${benchValHtml}</div></div>
           <div class="ov-row"><div class="ov-lbl">How to Get</div><div class="ov-val">${getParts.join("")}</div></div>
@@ -3215,11 +3143,36 @@
     }
   }
 
+  function getScopeOfCat(cat) {
+    if (cat === "guides") return "guides";
+    if (["bosses", "npcs", "enemies", "events", "biomes", "buffs"].includes(cat)) return "wiki";
+    return "items";
+  }
+
   function initFilterPills() {
-    el.catFilters.innerHTML = CATEGORIES.map(([key, label]) => {
-      const btn = `<button type="button" role="tab" aria-selected="${key === state.cat}" class="cat-pill ${key === state.cat ? "active" : ""}" data-cat="${key}">${label}</button>`;
-      return key === "buffs" ? `${btn}<span class="cat-divider" aria-hidden="true"></span>` : btn;
-    }).join("");
+    const scope = getScopeOfCat(state.cat);
+    const WIKI_CATS = ["bosses", "npcs", "enemies", "events", "biomes", "buffs"];
+    const ITEM_CATS = ["all", "weapons", "armor", "accessories", "tools", "potions", "ammo", "materials", "stations", "summons", "blocks", "vanity", "misc"];
+    const pillList = scope === "wiki" ? WIKI_CATS : scope === "items" ? ITEM_CATS : [];
+
+    const scopeHtml = `
+      <div class="scope-tabs" role="tablist" aria-label="Section scope">
+        <button type="button" class="scope-tab${scope === "items" ? " active" : ""}" data-scope="items">Items</button>
+        <button type="button" class="scope-tab${scope === "wiki" ? " active" : ""}" data-scope="wiki">Encyclopedia</button>
+        <button type="button" class="scope-tab${scope === "guides" ? " active" : ""}" data-scope="guides">Reference</button>
+      </div>
+    `;
+
+    const subHtml = pillList.length
+      ? `<div class="sub-cat-row">${pillList
+          .map((key) => {
+            const label = (CATEGORIES.find((c) => c[0] === key) || [, key])[1];
+            return `<button type="button" role="tab" aria-selected="${key === state.cat}" class="cat-pill ${key === state.cat ? "active" : ""}" data-cat="${key}">${label}</button>`;
+          })
+          .join("")}</div>`
+      : "";
+
+    el.catFilters.innerHTML = scopeHtml + subHtml;
     renderSecondaryFilters();
   }
 
@@ -3279,16 +3232,26 @@
     });
 
     el.catFilters.addEventListener("click", (e) => {
+      const scopeBtn = e.target.closest("[data-scope]");
+      if (scopeBtn) {
+        const sc = scopeBtn.dataset.scope;
+        if (sc === "guides") state.cat = "guides";
+        else if (sc === "wiki") {
+          if (getScopeOfCat(state.cat) !== "wiki") state.cat = "bosses";
+        } else if (getScopeOfCat(state.cat) !== "items") {
+          state.cat = "all";
+        }
+        state.subFilter = "all";
+        initFilterPills();
+        enterMobileListMode();
+        applyFilters();
+        return;
+      }
       const btn = e.target.closest("[data-cat]");
       if (!btn) return;
       state.cat = btn.dataset.cat;
       state.subFilter = "all";
-      for (const b of el.catFilters.querySelectorAll(".cat-pill")) {
-        const on = b === btn;
-        b.classList.toggle("active", on);
-        b.setAttribute("aria-selected", String(on));
-      }
-      renderSecondaryFilters();
+      initFilterPills();
       enterMobileListMode();
       applyFilters();
     });
@@ -3371,6 +3334,24 @@
       if (refMobBtn) { openMobilityPage({ tab: refMobBtn.dataset.refMobility || "wings" }); return; }
       const refGuideBtn = e.target.closest("[data-ref-guide]");
       if (refGuideBtn) { openGuidePage(refGuideBtn.dataset.refGuide); return; }
+      const refSwitch = e.target.closest("[data-ref-switch]");
+      if (refSwitch) {
+        const rid = refSwitch.dataset.refSwitch;
+        if (rid === "modifiers") openModifiersPage({ pool: "all" });
+        else if (rid === "mobility") openMobilityPage({ tab: "wings" });
+        else openGuidePage(rid);
+        return;
+      }
+      const jumpSec = e.target.closest("[data-jump-sec]");
+      if (jumpSec) {
+        const target = document.getElementById(jumpSec.dataset.jumpSec);
+        if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+        if (jumpSec.dataset.focusId) {
+          const inp = document.getElementById(jumpSec.dataset.focusId);
+          if (inp) setTimeout(() => inp.focus(), 180);
+        }
+        return;
+      }
       if (e.target.closest("#embedCollapseBtn") && activeEmbedGraph) {
         activeEmbedGraph.collapseAll();
         return;
@@ -3481,7 +3462,9 @@
       const pinBtn = e.target.closest("#pinItemBtn");
       if (!pinBtn || !state.selected) return;
       const pinKey =
-        state.selected.kind === "boss"
+        state.selected.kind === "ref"
+          ? `ref:${state.selected.data.id || "modifiers"}`
+          : state.selected.kind === "boss"
           ? `boss:${state.selected.data.name}`
           : state.selected.kind === "npc"
           ? `npc:${state.selected.data.name}`

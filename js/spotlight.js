@@ -110,15 +110,14 @@
     let totalMatches = 0;
     if (!raw.trim()) {
       const guides = [
-        { kind: "ref", data: { id: "shimmer", name: "Shimmer Encyclopedia & Permanent Upgrades", icon: "✦", color: "var(--shimmer)", sub: "253 transmuted items, 13 permanent upgrades & swap loops" }, score: 12 },
+        { kind: "ref", data: { id: "shimmer", name: "Shimmer Encyclopedia & Permanent Upgrades", icon: "✦", color: "var(--shimmer)", sub: "306 transmutations, 13 permanent upgrades & swap loops" }, score: 12 },
         { kind: "ref", data: { id: "housing", name: "Housing, Happiness & Pylons", icon: "⌂", color: "var(--npc)", sub: "House rules, 75%–150% happiness formula & 8-Pylon layout" }, score: 11 },
         { kind: "ref", data: { id: "alchemy", name: "Alchemy, Herbs & Potion Farming", icon: "⚗", color: "var(--buff)", sub: "7 herb bloom triggers, Regrowth & potion role loadouts" }, score: 10 },
+        { kind: "ref", data: { id: "fishing", name: "Fishing & Crates", icon: "🎣", color: "var(--biome)", sub: "Fishing Power formula, 26 crates & 41 quest fish" }, score: 9.5 },
         { kind: "ref", data: { id: "mechanics", name: "Core Formulas & Difficulty Modes", icon: "∑", color: "var(--accent)", sub: "Classic/Expert/Master/Journey, DR order, Luck & caps" }, score: 9 },
         { kind: "ref", data: { id: "modifiers", name: "Modifiers & Reforging Table", pool: "all", q: "" }, score: 8 },
         { kind: "ref", data: { id: "mobility", name: "Wings, Hooks & Mounts Comparison", tab: "wings", q: "" }, score: 7 },
       ];
-      const fishHub = biomeByName.get("Fishing & Crates");
-      if (fishHub) guides.push({ kind: "biome", data: fishHub, score: 6 });
       const topItems = ICONIC_ITEMS.slice(0, 6)
         .map((n) => byName.get(n))
         .filter(Boolean)
@@ -172,7 +171,7 @@
         const active = isAct ? " active" : "";
         if (entry.kind === "ref") {
           const r = entry.data;
-          if (["shimmer", "housing", "alchemy", "mechanics"].includes(r.id)) {
+          if (["shimmer", "housing", "alchemy", "fishing", "mechanics"].includes(r.id)) {
             return `
               <button type="button" role="option" aria-selected="${isAct}" class="spot-row${active}" data-sidx="${i}">
                 <span class="sprite-box" style="color:${esc(r.color || "var(--accent)")};font-size:16px;">${esc(r.icon || "✦")}</span>
@@ -383,7 +382,7 @@
 
     if (entry.kind === "ref") {
       const r = entry.data;
-      if (["shimmer", "housing", "alchemy", "mechanics"].includes(r.id)) {
+      if (["shimmer", "housing", "alchemy", "fishing", "mechanics"].includes(r.id)) {
         el.spotPreview.innerHTML = `
           <div style="display:flex;align-items:center;gap:10px;">
             <div class="hero-sprite" style="width:48px;height:48px;font-size:22px;color:${esc(r.color || "var(--accent)")};">${esc(r.icon || "✦")}</div>
@@ -652,7 +651,7 @@
     }
     if (entry.kind === "ref") {
       TD.setView("wiki", { skipHash: true });
-      if (["shimmer", "housing", "alchemy", "mechanics"].includes(entry.data.id)) {
+      if (["shimmer", "housing", "alchemy", "fishing", "mechanics"].includes(entry.data.id)) {
         TD.openGuidePage(entry.data.id, { tab: entry.data.tab || "", q: entry.data.q || "" });
       } else if (entry.data.id === "mobility") {
         TD.openMobilityPage({ tab: entry.data.tab || "wings", q: entry.data.q || "" });

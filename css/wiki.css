@@ -787,6 +787,116 @@
   color: var(--text);
 }
 
+/* 2-Tier Sidebar Scope Tabs, Reference Switcher & Clean Tables */
+.scope-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+  background: rgba(15, 21, 52, 0.88);
+  border: 2px solid var(--border);
+  border-radius: 7px;
+  padding: 2px;
+}
+.scope-tab {
+  padding: 5px 6px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--muted);
+  text-align: center;
+  white-space: nowrap;
+}
+.scope-tab:hover { color: #fff; }
+.scope-tab.active {
+  background: rgba(66, 88, 168, 0.96);
+  color: var(--gold);
+}
+.sub-cat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: 100%;
+}
+
+.ref-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.ref-switch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(20, 27, 61, 0.85);
+  border: 1.5px solid var(--border);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.ref-switch-pill:hover {
+  color: #fff;
+  border-color: var(--ref-clr, var(--gold));
+}
+.ref-switch-pill.active {
+  background: rgba(44, 59, 120, 0.92);
+  color: var(--ref-clr, var(--gold));
+  border-color: var(--ref-clr, var(--gold));
+}
+
+.guide-jump-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.data-table.guide-table th:not(:first-child),
+.data-table.guide-table td:not(:first-child) {
+  width: auto;
+  white-space: normal;
+}
+
+.home-cat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+@media (min-width: 860px) {
+  .home-dir-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .mod-bis-grid.bis-6 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 859px) {
+  .ref-switcher {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ref-switcher::-webkit-scrollbar { display: none; }
+  .herb-potions-col { display: none; }
+  .data-table.guide-table th,
+  .data-table.guide-table td {
+    white-space: normal;
+  }
+}
+
 .hero-stats {
   display: flex;
   flex-wrap: wrap;

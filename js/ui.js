@@ -371,6 +371,23 @@
       clearHtml +
       state.watchlist
         .map((key) => {
+          if (key.startsWith("ref:")) {
+            const refId = key.slice(4);
+            const rp = (TD.REFERENCE_PAGES || []).find((p) => p.id === refId);
+            if (!rp) return "";
+            return `
+              <div class="drawer-row">
+                <button type="button" class="drawer-row-btn" data-ref-open="${esc(rp.id)}">
+                  <span class="sprite-box" style="color:${esc(rp.color || "var(--accent)")};font-size:15px;">${esc(rp.icon || "✦")}</span>
+                  <span class="row-title" style="display:flex;align-items:center;gap:5px;">
+                    <span>${esc(rp.short || rp.name)}</span>
+                    <span class="mod-pool-pill">REF</span>
+                  </span>
+                </button>
+                <button type="button" class="icon-btn" data-unpin="${esc(key)}" title="Unpin">✕</button>
+              </div>
+            `;
+          }
           if (key.startsWith("boss:")) {
             const b = bossByName.get(key.slice(5));
             if (!b) return "";
