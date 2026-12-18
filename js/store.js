@@ -129,7 +129,7 @@
     "Mythril / Orichalcum Anvil": ["Mythril Anvil", "Orichalcum Anvil"],
     "Adamantite / Titanium Forge": ["Adamantite Forge", "Titanium Forge"],
     "Demon / Crimson Altar": [],
-    "Placed Bottle": ["Bottle", "Alchemy Table"],
+    "Placed Bottle": ["Bottle", "Alchemy Table", "Alchemy Flask"],
     "Cooking Pot": ["Cooking Pot", "Cauldron"],
     "Work Bench and Ecto Mist": ["Work Bench"],
     "Heavy Assembler and Ecto Mist": ["Heavy Assembler"],
@@ -533,10 +533,11 @@
           for (const ms of mappedStations) stationsLower.push(ms.toLowerCase());
         }
         for (const [ingName, qty] of r.ings) {
-          extra.push(ingName);
-          const entry = { item, st: r.st, amt: r.amt || 1, sh: !!r.sh, qty: qty || 1, via: ingName };
-          addUsedIn(ingName, entry);
-          const members = ANY_GROUPS[ingName];
+          const canonicalIng = INGREDIENT_ALIASES[ingName] || ingName;
+          extra.push(canonicalIng);
+          const entry = { item, st: r.st, amt: r.amt || 1, sh: !!r.sh, qty: qty || 1, via: canonicalIng };
+          addUsedIn(canonicalIng, entry);
+          const members = ANY_GROUPS[canonicalIng];
           if (members) {
             for (const m of members) addUsedIn(m, entry);
           }
@@ -556,6 +557,7 @@
             qty: d.qty || "1",
             note: d.note || "",
             viaBag: false,
+            mode: item.r === -13 ? "Master" : item.r === -12 ? "Expert" : "",
           });
         }
         const npcDropper = npcByLower.get(d.src.toLowerCase());
@@ -612,6 +614,7 @@
             qty: l.qty || "1",
             note: l.note || "",
             viaBag: true,
+            mode: item.r === -13 ? "Master" : item.r === -12 ? "Expert" : "",
           }]);
         }
       }
@@ -635,11 +638,14 @@
     }
     if (item.fx) extra.push(...item.fx);
     if (item.set) extra.push(item.set);
+    if (item.qf) {
+      extra.push(item.qf.biome, item.qf.depth, item.qf.liquid);
+      questFishList.push(item);
+    } else if (item.src && item.src.some((s) => s.toLowerCase().includes("angler's active daily quest"))) {
+      questFishList.push(item);
+    }
     if (item.src) {
       extra.push(...item.src);
-      if (item.src.some((s) => s.toLowerCase().includes("angler's active daily quest"))) {
-        questFishList.push(item);
-      }
     }
     if (item.st) {
       for (const bn of item.st.buffs || []) {
@@ -1232,10 +1238,11 @@
       return { best: "Light", alt: "Legendary", pool: "melee" };
     }
     if (item.cat !== "weapons") return null;
+    if (name === "Coin Gun") return null;
     const cls = (st.cls || "").toLowerCase();
     const zeroKb = st.kb !== undefined && Number(st.kb) <= 0;
     if (cls === "summon") {
-      if (/\b(whip|snapthorn|spinal tap|firecracker|durendal|dark harvest|morning star|kaleidoscope)\b/i.test(name)) {
+      if (/\b(whip|snapthorn|spinal tap|firecracker|durendal|dark harvest|morning star|kaleidoscope|soulscourge|vasculash|starcrash|vulgar display of flower|electric eel|possession)\b/i.test(name)) {
         return { best: "Legendary", alt: "Godly", pool: "melee" };
       }
       return { best: "Ruthless", alt: "Mythical", pool: "universal" };
@@ -1245,13 +1252,18 @@
       return { best: "Unreal", alt: "Demonic", pool: "ranged" };
     }
     if (cls === "magic") {
+      if (/\b(last prism|laser machinegun|charged blaster cannon)\b/i.test(name)) {
+        return { best: "Demonic / Mystic", alt: "Masterful", pool: "magic" };
+      }
       if (zeroKb) return { best: "Demonic / Mystic", alt: "Masterful", pool: "magic" };
       return { best: "Mythical", alt: "Demonic", pool: "magic" };
     }
     if (cls === "melee") {
+      if (name === "Terrarian") {
+        return { best: "Legendary", alt: "Godly", pool: "melee", note: "Only yo-yo eligible for Legendary" };
+      }
       if (
-        name !== "Terrarian" &&
-        /\b(yoyo|yo-yo|boomerang|chakram|glaive|spear|lance|pike|trident|naginata|halberd|flail|mace|ball o' hurt|meatball|sunfury|dao of pow|drippler crippler|flower pow|flairon|amarok|hel-fire|kraken|eye of cthulhu|code 1|code 2|cascade|chik|format:c|gradient|hive-five|malaise|rally|red's throw|valkyrie|wooden yoyo|yelets|amazon|artery)\b/i.test(name)
+        /\b(yoyo|yo-yo|boomerang|chakram|glaive|spear|lance|pike|trident|naginata|halberd|flail|mace|ball o' hurt|meatball|sunfury|dao of pow|drippler crippler|flower pow|flairon|amarok|hel-fire|kraken|eye of cthulhu|code 1|code 2|cascade|chik|format:c|gradient|hive-five|malaise|rally|red's throw|valkyrie|wooden yoyo|yelets|amazon|artery|daybreak|solar eruption|vampire knives|scourge of the corruptor|shadowflame knife|chain guillotines|terragrim|arkhalis|sky dragon's fury)\b/i.test(name)
       ) {
         return { best: "Godly", alt: "Demonic", pool: "universal" };
       }

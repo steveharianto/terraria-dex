@@ -738,6 +738,16 @@
   background: var(--enemy-bg);
   border-color: var(--enemy-bd);
 }
+.tag-badge.master {
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.14);
+  border-color: rgba(251, 191, 36, 0.45);
+}
+.tag-badge.expert {
+  color: #c084fc;
+  background: rgba(192, 132, 252, 0.14);
+  border-color: rgba(192, 132, 252, 0.45);
+}
 
 .hero-stats {
   display: flex;

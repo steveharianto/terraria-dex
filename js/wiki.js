@@ -938,6 +938,32 @@
       </div>
     `;
 
+    const partsHtml = boss.parts?.length
+      ? `
+      <div class="section">
+        <div class="section-head"><span class="section-title">Boss Parts / Tiers (${boss.parts.length})</span></div>
+        <div class="card">
+          <table class="data-table">
+            <thead><tr><th>Part / Tier</th><th>HP (Classic/Exp/Mst)</th><th>Damage</th><th>Defense</th><th>Notes</th></tr></thead>
+            <tbody>
+              ${boss.parts
+                .map(
+                  (p) => `<tr>
+                    <td><strong>${esc(p.name)}</strong></td>
+                    <td>${esc(p.hp || "—")}</td>
+                    <td>${esc(p.dmg || "—")}</td>
+                    <td>${esc(p.def || "—")}</td>
+                    <td style="color:var(--muted);">${esc(p.note || "")}</td>
+                  </tr>`
+                )
+                .join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `
+      : "";
+
     const summonRows = (boss.summonItems || [])
       .map((sName) => {
         const it = resolveItemByName(sName);
@@ -991,7 +1017,7 @@
                   ${drops
                     .map(
                       (d) => `<tr>
-                      <td><button type="button" class="tree-link ${rarityClass(d.item.r)}" data-open="${esc(d.item.name)}"><span class="sprite-box">${spriteHtml(d.item)}</span><span>${esc(d.item.name)}</span></button>${d.note ? `<span class="note-inline">${esc(d.note)}</span>` : ""}</td>
+                      <td><button type="button" class="tree-link ${rarityClass(d.item.r)}" data-open="${esc(d.item.name)}"><span class="sprite-box">${spriteHtml(d.item)}</span><span>${esc(d.item.name)}</span></button>${d.mode ? ` <span class="tag-badge ${d.mode.toLowerCase()}">${esc(d.mode)}</span>` : ""}${d.note ? `<span class="note-inline">${esc(d.note)}</span>` : ""}</td>
                       <td>${primaryStatChip(d.item) || "—"}</td>
                       <td class="rate-cell">${esc(d.rate)}</td>
                       <td>${esc(d.qty)}</td>
@@ -1029,7 +1055,7 @@
       `;
     }
 
-    el.detailBody.innerHTML = heroHtml + spawnHtml + dropsHtml + progBarHtml;
+    el.detailBody.innerHTML = heroHtml + partsHtml + spawnHtml + dropsHtml + progBarHtml;
     el.detailBody.scrollTop = 0;
   }
 
@@ -1787,21 +1813,38 @@
     const renderQuestFish = (fText) => {
       const f = fText.trim().toLowerCase();
       const shown = f
-        ? questFishList.filter((it) => it.name.toLowerCase().includes(f) || (it.src || []).join(" ").toLowerCase().includes(f))
+        ? questFishList.filter((it) => {
+            const qfStr = it.qf ? `${it.qf.biome} ${it.qf.depth} ${it.qf.liquid}` : "";
+            const hmHit =
+              f === "hm" || ("hardmode".startsWith(f) && f.length >= 3)
+                ? !!it.hm
+                : f === "pre" || f === "pre-hm" || f === "prehm" || f === "pre-hardmode" || f === "prehardmode"
+                  ? !it.hm
+                  : false;
+            return (
+              it.name.toLowerCase().includes(f) ||
+              qfStr.toLowerCase().includes(f) ||
+              hmHit ||
+              (it.src || []).join(" ").toLowerCase().includes(f)
+            );
+          })
         : questFishList;
       if (!shown.length) return '<div class="empty-note">No matching quest fish.</div>';
       return shown
-        .map(
-          (it) => `
+        .map((it) => {
+          const loc = it.qf
+            ? `${it.qf.biome} · ${it.qf.depth}${it.qf.liquid && it.qf.liquid !== "Water" ? " · " + it.qf.liquid : ""}`
+            : "Angler Daily Quest Fish";
+          return `
           <button type="button" class="used-card" data-open="${esc(it.name)}">
             <span class="sprite-box">${spriteHtml(it)}</span>
             <span class="row-main">
-              <div class="row-title ${rarityClass(it.r)}">${esc(it.name)}</div>
-              <div class="used-meta">Angler Daily Quest Fish</div>
+              <div class="row-title ${rarityClass(it.r)}">${esc(it.name)}${it.hm ? ' <span class="tag-badge hm">HM</span>' : ""}</div>
+              <div class="used-meta">${esc(loc)}</div>
             </span>
           </button>
-        `
-        )
+        `;
+        })
         .join("");
     };
 
@@ -2084,7 +2127,7 @@
                   ${drops
                     .map(
                       (d) => `<tr>
-                      <td><button type="button" class="tree-link ${rarityClass(d.item.r)}" data-open="${esc(d.item.name)}"><span class="sprite-box">${spriteHtml(d.item)}</span><span>${esc(d.item.name)}</span></button>${d.note ? `<span class="note-inline">${esc(d.note)}</span>` : ""}</td>
+                      <td><button type="button" class="tree-link ${rarityClass(d.item.r)}" data-open="${esc(d.item.name)}"><span class="sprite-box">${spriteHtml(d.item)}</span><span>${esc(d.item.name)}</span></button>${d.mode ? ` <span class="tag-badge ${d.mode.toLowerCase()}">${esc(d.mode)}</span>` : ""}${d.note ? `<span class="note-inline">${esc(d.note)}</span>` : ""}</td>
                       <td>${primaryStatChip(d.item) || "—"}</td>
                       <td class="rate-cell">${esc(d.rate)}</td>
                       <td>${esc(d.qty)}</td>
@@ -2573,7 +2616,10 @@
 
     const bestMod = getBestModifierForItem(item);
     const bestModRow = bestMod
-      ? `<div class="ov-row"><div class="ov-lbl">Best Reforge</div><div class="ov-val"><button type="button" class="ov-inline-chip reforge-chip" data-ref-modifiers="${esc(bestMod.pool)}"><span>⚒ ${esc(bestMod.best)}</span></button><span style="color:var(--muted);font-size:12px;">Alt: ${esc(bestMod.alt)}</span></div></div>`
+      ? `<div class="ov-row"><div class="ov-lbl">Best Reforge</div><div class="ov-val"><button type="button" class="ov-inline-chip reforge-chip" data-ref-modifiers="${esc(bestMod.pool)}"><span>⚒ ${esc(bestMod.best)}</span></button><span style="color:var(--muted);font-size:12px;">Alt: ${esc(bestMod.alt)}${bestMod.note ? ` · ${esc(bestMod.note)}` : ""}</span></div></div>`
+      : "";
+    const qfRow = item.qf
+      ? `<div class="ov-row"><div class="ov-lbl">Catch Location</div><div class="ov-val"><span><strong>${esc(item.qf.biome)}</strong> · ${esc(item.qf.depth)} · ${esc(item.qf.liquid)}</span>${item.hm ? '<span class="tag-badge hm">Hardmode</span>' : '<span class="tag-badge">Pre-HM</span>'}</div></div>`
       : "";
     const mobInfo = mobilityByItem.get(item.name);
     const mobRow = mobInfo
@@ -2612,6 +2658,7 @@
           <div class="ov-row"><div class="ov-lbl">What It Is</div><div class="ov-val">${esc(roleWithStat)}</div></div>
           <div class="ov-row"><div class="ov-lbl">Crafting Bench</div><div class="ov-val">${benchValHtml}</div></div>
           <div class="ov-row"><div class="ov-lbl">How to Get</div><div class="ov-val">${getParts.join("")}</div></div>
+          ${qfRow}
           ${mobRow}
           ${bestModRow}
           ${useParts.length ? `<div class="ov-row"><div class="ov-lbl">Primary Use</div><div class="ov-val">${useParts.join("")}</div></div>` : ""}
